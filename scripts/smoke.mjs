@@ -136,6 +136,21 @@ await kerfInput.dispatchEvent('change');
 const stockWidthAfterKerf = await page.locator('.cut-group input[name=width]').first().inputValue();
 check('editing kerf does not roll back stock width', stockWidthAfterKerf === '60"' || stockWidthAfterKerf === "5' 0\"", stockWidthAfterKerf);
 check('stock group count stays stable after edits', await page.locator('.cut-group').count() === stockGroupsBefore, await page.locator('.cut-group').count());
+// WB-023: model history is separate from local cut-list stock settings. An undo
+// and redo must not resurrect old stock dimensions on the next layout change.
+await page.evaluate(() => {
+  const doc = window.workbench.doc;
+  doc.undo();
+  doc.redo();
+});
+await page.locator('.cut-settings input[name=margin]').fill('1/16');
+await page.locator('.cut-settings input[name=margin]').dispatchEvent('change');
+const widthAfterHistory = await page.locator('.cut-group input[name=width]').first().inputValue();
+check('undo and redo followed by layout edit retain saved stock width',
+  widthAfterHistory === '60"' || widthAfterHistory === "5' 0\"", widthAfterHistory);
+check('undo and redo followed by layout edit preserve stock groups',
+  await page.locator('.cut-group').count() === stockGroupsBefore,
+  await page.locator('.cut-group').count());
 await page.screenshot({ path: `${out}/cutlist-layout.png` });
 const [pdfDownload] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
 const pdfHead = (await (await import('node:fs')).promises.readFile(await pdfDownload.path())).subarray(0, 8).toString();
