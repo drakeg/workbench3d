@@ -134,7 +134,8 @@ check('layout accepts edited stock width', stockWidthAfterEdit === '60"', stockW
 await kerfInput.fill('1/4');
 await kerfInput.dispatchEvent('change');
 const stockWidthAfterKerf = await page.locator('.cut-group input[name=width]').first().inputValue();
-check('editing kerf does not roll back stock width', stockWidthAfterKerf === '5\' 0"' || stockWidthAfterKerf === '60"', stockWidthAfterKerf);
+const parsedStockWidth = await page.evaluate((value) => window.workbench.api.units.parse(value), stockWidthAfterKerf);
+check('editing kerf does not roll back stock width', parsedStockWidth !== null && Math.abs(parsedStockWidth - 60) < 1e-6, stockWidthAfterKerf);
 check('stock group count stays stable after edits', await page.locator('.cut-group').count() === stockGroupsBefore, await page.locator('.cut-group').count());
 await page.screenshot({ path: `${out}/cutlist-layout.png` });
 const [pdfDownload] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
