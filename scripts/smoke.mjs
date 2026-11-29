@@ -123,6 +123,19 @@ const stockEdit = await page.evaluate(() => {
   return { value: el.value, focused: document.activeElement === el, caret: el.selectionStart };
 });
 check('layout keeps focused stock width and caret after recompute', stockEdit.value === '48"' && stockEdit.focused && stockEdit.caret === 1, stockEdit);
+// A stock-width edit must apply to the current purchase estimate and survive
+// subsequent settings changes, rather than being overwritten by a stale layout.
+const stockGroupsBefore = await page.locator('.cut-group').count();
+const modifiedWidth = page.locator('.cut-group input[name=width]').first();
+await modifiedWidth.fill('60"');
+await modifiedWidth.dispatchEvent('change');
+const stockWidthAfterEdit = await page.locator('.cut-group input[name=width]').first().inputValue();
+check('layout accepts edited stock width', stockWidthAfterEdit === '60"', stockWidthAfterEdit);
+await kerfInput.fill('1/4');
+await kerfInput.dispatchEvent('change');
+const stockWidthAfterKerf = await page.locator('.cut-group input[name=width]').first().inputValue();
+check('editing kerf does not roll back stock width', stockWidthAfterKerf === '5\' 0"' || stockWidthAfterKerf === '60"', stockWidthAfterKerf);
+check('stock group count stays stable after edits', await page.locator('.cut-group').count() === stockGroupsBefore, await page.locator('.cut-group').count());
 await page.screenshot({ path: `${out}/cutlist-layout.png` });
 const [pdfDownload] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
 const pdfHead = (await (await import('node:fs')).promises.readFile(await pdfDownload.path())).subarray(0, 8).toString();
