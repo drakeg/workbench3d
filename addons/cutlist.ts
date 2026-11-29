@@ -386,21 +386,22 @@ const cutlist: AddOn = {
           .join('');
         updateEstimate();
       };
-      const recompute = (source?: HTMLInputElement | HTMLSelectElement) => {
-        // Rebuilding the layout replaces input elements. If a text field still has
-        // focus (for example when Enter commits a value), retain the user's exact
-        // typed units, cursor selection and keyboard focus after recomputing.
-        const keep = source instanceof HTMLInputElement
-          && source.type === 'text' && document.activeElement === source && root.contains(source);
-        const key = keep ? source.closest<HTMLElement>('.cut-group')?.dataset.key : undefined;
-        const name = keep ? source.name : '';
-        const value = keep ? source.value : '';
-        const start = keep ? source.selectionStart : null;
-        const end = keep ? source.selectionEnd : null;
+      const recompute = () => {
+        // A blur-triggered change can occur while focus is moving to another
+        // field. Capture the field that is active *after* the focus transition,
+        // not necessarily the field whose change caused this recompute.
+        const active = document.activeElement;
+        const focused = active instanceof HTMLInputElement && active.type === 'text'
+          && root.contains(active) ? active : null;
+        const key = focused?.closest<HTMLElement>('.cut-group')?.dataset.key;
+        const name = focused?.name ?? '';
+        const value = focused?.value ?? '';
+        const start = focused?.selectionStart ?? null;
+        const end = focused?.selectionEnd ?? null;
         groups = stockGroups(rows, settings, f);
         layouts = groups.map((g) => layoutGroup(g, settings));
         render();
-        if (keep) {
+        if (focused) {
           const group = key === undefined ? root : [...groupsEl.querySelectorAll<HTMLElement>('.cut-group')]
             .find((item) => item.dataset.key === key);
           const replacement = [...(group?.querySelectorAll<HTMLInputElement>('input[type="text"]') ?? [])]
@@ -455,7 +456,9 @@ const cutlist: AddOn = {
           settings.stock[g.key] = cur;
         }
         save(settings);
-        recompute(t);
+        // Defer until a blur/change and the ensuing focus transition have both
+        // completed. Otherwise rendering can detach the next input mid-focus.
+        queueMicrotask(recompute);
       });
 
       for (;;) {
