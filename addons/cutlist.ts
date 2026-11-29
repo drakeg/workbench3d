@@ -387,9 +387,31 @@ const cutlist: AddOn = {
         updateEstimate();
       };
       const recompute = () => {
+        // A blur-triggered change can occur while focus is moving to another
+        // field. Capture the field that is active *after* the focus transition,
+        // not necessarily the field whose change caused this recompute.
+        const active = document.activeElement;
+        const focused = active instanceof HTMLInputElement && active.type === 'text'
+          && root.contains(active) ? active : null;
+        const key = focused?.closest<HTMLElement>('.cut-group')?.dataset.key;
+        const name = focused?.name ?? '';
+        const value = focused?.value ?? '';
+        const start = focused?.selectionStart ?? null;
+        const end = focused?.selectionEnd ?? null;
         groups = stockGroups(rows, settings, f);
         layouts = groups.map((g) => layoutGroup(g, settings));
         render();
+        if (focused) {
+          const group = key === undefined ? root : [...groupsEl.querySelectorAll<HTMLElement>('.cut-group')]
+            .find((item) => item.dataset.key === key);
+          const replacement = [...(group?.querySelectorAll<HTMLInputElement>('input[type="text"]') ?? [])]
+            .find((item) => item.name === name);
+          if (replacement) {
+            replacement.value = value;
+            replacement.focus();
+            if (start !== null && end !== null) replacement.setSelectionRange(start, end);
+          }
+        }
       };
       render();
 
@@ -434,7 +456,9 @@ const cutlist: AddOn = {
           settings.stock[g.key] = cur;
         }
         save(settings);
-        recompute();
+        // Defer until a blur/change and the ensuing focus transition have both
+        // completed. Otherwise rendering can detach the next input mid-focus.
+        queueMicrotask(recompute);
       });
 
       for (;;) {
