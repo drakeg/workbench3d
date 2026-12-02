@@ -70,6 +70,7 @@ final class Editor {
     }
 
     var showCutList = false
+    var cabinetSheet: CabinetSheet?
     /// Stock the user chose per material in the Cut List, for this window.
     var cutListChoices: [String: StockChoice] = [:]
     var xray = false
