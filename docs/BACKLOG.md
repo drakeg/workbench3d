@@ -41,7 +41,7 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 | WB-024 | P1 | 5 | Proposed | Synthetic SKP import corpus, editing tool browser/native coverage, image and geometry regression fixtures in CI | WB-002, WB-008 |
 | WB-025 | P2 | 8 | Proposed | Opt-in guarded CLI/MCP modeling with safe file roots, transactions, live-file conflict detection and grouped parts | WB-017, WB-021 |
 | WB-026 | P2 | 8 | Proposed | Offcut inventory and reuse policy, glue-up strip/edge banding allowances, estimated purchasing and residual stock savings | WB-022, WB-005 |
-| WB-027 | P2 | 5 | Proposed | Editable cabinet and frame-panel recipes: independent back thickness, rails, stiles, clearances and verified parts | WB-016, components |
+| WB-027 | P1 | 5 | In review (PR #75: Cabinet Builder for base/wall/tall frameless cabinets, editable recipe; frame-and-panel doors follow) | Editable cabinet and frame-panel recipes: independent back thickness, rails, stiles, clearances and verified parts | WB-016, components |
 | WB-028 | P2 | 8 | Proposed | Original joint/hardware workflow: dados/tenons/drilling with depth, offset, fit checks and matching reports | WB-027, geometry |
 | WB-029 | P2 | 5 | Proposed | Printable ordered assembly instructions with stable part IDs, joint references and stale-step warnings | WB-021, WB-028, WB-004 |
 | WB-030 | P2 | 8 | Proposed | Layout workspace and model-saved sheets: anchored scaled viewports, multi-page PDF/SVG/DXF and hidden lines | WB-004, WB-011 |

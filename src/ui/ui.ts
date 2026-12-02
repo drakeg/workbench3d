@@ -551,7 +551,13 @@ export class UI {
       let area = 0;
       for (const d of g.walk()) for (const f of d.mesh.faces.values()) area += d.mesh.area(f);
       row('Surface area', formatArea(area, u));
-      for (const [k, v] of Object.entries(g.attributes)) row(k, String(v));
+      // plain values only; structured data (a cabinet's recipe) gets its own control below
+      for (const [k, v] of Object.entries(g.attributes)) if (v === null || typeof v !== 'object') row(k, String(v));
+      if (g.attributes.cabinet && typeof g.attributes.cabinet === 'object') {
+        const edit = h('button', { type: 'button' }, ['Edit cabinet…']);
+        edit.onclick = () => app.runCommand('cabinet.edit');
+        this.info.append(h('div', { class: 'actions' }, [edit]));
+      }
       const def = app.doc.component(g.componentId);
       if (def) row('Component', `${def.name} (${app.doc.instances(def.id).length} in model)`);
       const tagSel = h('select', { 'aria-label': 'Tag' });
@@ -749,14 +755,21 @@ export class UI {
         <li>Select it all (<kbd>${kbd('Mod+A')}</kbd>) and make a group (<kbd>${kbd('Mod+G')}</kbd>) so it stays a separate part.</li>
         <li>Orbit with middle-drag or ${isMac ? '⌥' : 'Alt'}-drag, pan with right-drag, scroll to zoom.</li>
       </ol>
-      <p>Try <b>Add-ons → Insert Lumber</b> or <b>Insert Steel</b> for ready-made parts, and <b>Cut List</b> when you're done.</p>`,
+      <p>Try <b>Add-ons → Insert Lumber</b> or <b>Insert Steel</b> for ready-made parts, and <b>Cut List</b> when you're done.</p>
+      <p><b>Making cabinets?</b> The Cabinet Builder makes a base, wall or tall cabinet from its sizes, ready for the Cut List and a printed cutting plan.</p>`,
     });
-    const ok = h('button', { class: 'primary', type: 'button' }, ['Got it']);
-    ok.onclick = () => {
+    const done = () => {
       store.set('workbench3d.welcomed', '1');
       card.remove();
     };
-    card.append(ok);
+    const cabinet = h('button', { type: 'button' }, ['Build a Cabinet…']);
+    cabinet.onclick = () => {
+      done();
+      this.app.runCommand('cabinet.build');
+    };
+    const ok = h('button', { class: 'primary', type: 'button' }, ['Got it']);
+    ok.onclick = done;
+    card.append(h('div', { class: 'welcome-actions' }, [cabinet, ok]));
     stage.append(card);
   }
 }
