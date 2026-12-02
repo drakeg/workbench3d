@@ -105,7 +105,8 @@ struct CabinetBuilderView: View {
         Binding(get: { r[keyPath: key] ?? fallback }, set: { r[keyPath: key] = $0 })
     }
 
-    var body: some View {
+    /// Everything wrong with the recipe, and with each cabinet of a run.
+    private var allProblems: [String] {
         var problems = CabinetBuilder.validate(r)
         if let ws = runWidths {
             if ws.isEmpty { problems.append("Run widths must be lengths separated by commas, like 15, 24, 36.") }
@@ -115,6 +116,11 @@ struct CabinetBuilderView: View {
                 problems += CabinetBuilder.validate(x).map { "\(f(w)): \($0)" }
             }
         }
+        return problems
+    }
+
+    var body: some View {
+        let problems = allProblems
         VStack(spacing: 0) {
             Form {
                 Section {
