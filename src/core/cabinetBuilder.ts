@@ -36,7 +36,21 @@ export interface CabinetRecipe {
   reveal: number;
   material: string;
   backMaterial: string;
+  /** Slab doors are one sheet; shaker doors are a frame (stiles and rails) around a panel. */
+  doorStyle?: 'slab' | 'shaker';
+  stileWidth?: number;
+  railWidth?: number;
+  panelThickness?: number;
+  /** Depth of the groove the panel and rail tongues sit in. */
+  grooveDepth?: number;
+  /** Solid wood for shaker frames. */
+  frameMaterial?: string;
 }
+
+/** Shaker door defaults, used when a recipe doesn't say. */
+export const SHAKER = { stileWidth: 2.25, railWidth: 2.25, panelThickness: 0.25, grooveDepth: 0.375, frameMaterial: 'Poplar' };
+/** Total clearance of the panel in its grooves, each direction (it floats with the seasons). */
+const PANEL_CLEARANCE = 1 / 16;
 
 export const CABINET_DEFAULTS: Record<CabinetType, CabinetRecipe> = {
   base: { type: 'base', width: 24, depth: 24, height: 34.5, thickness: 0.75, backThickness: 0.25, shelves: 1, doors: 1, toeKickHeight: 4, toeKickDepth: 3, stretchers: true, reveal: 0.125, material: 'Plywood', backMaterial: 'Plywood' },
@@ -56,6 +70,15 @@ export interface CabinetPart {
   size: [number, number, number];
   material: string;
   /** The stock it's cut from, for the cut list ("3/4" plywood"). */
+  stock: string;
+  /** An assembly (a shaker door): its pieces, positioned inside the part. Each piece is a union of boxes. */
+  pieces?: CabinetPiece[];
+}
+
+export interface CabinetPiece {
+  name: string;
+  boxes: { at: [number, number, number]; size: [number, number, number] }[];
+  material: string;
   stock: string;
 }
 
@@ -97,6 +120,18 @@ export function validateCabinet(r: CabinetRecipe): string[] {
   if (![0, 1, 2].includes(r.doors)) out.push('Doors must be 0, 1 or 2.');
   if (r.reveal < 0 || r.reveal > 1) out.push('Door gap must be between 0 and 1".');
   if (r.doors && (r.width - 2 * r.reveal - (r.doors - 1) * r.reveal) / r.doors < 2) out.push('The doors would be under 2" wide.');
+  if (r.doors && (r.doorStyle ?? 'slab') === 'shaker') {
+    const d = shaker(r);
+    const dw = (r.width - r.reveal - (r.doors - 1) * r.reveal) / r.doors;
+    const dh = r.height - (r.type === 'wall' ? 0 : r.toeKickHeight) - r.reveal;
+    if (d.stileWidth <= 0 || d.railWidth <= 0 || d.panelThickness <= 0 || d.grooveDepth <= 0) out.push('Stile, rail, panel and groove sizes must be more than 0.');
+    else {
+      if (dw < 2 * d.stileWidth + 1) out.push(`Shaker doors need to be at least ${fraction(2 * d.stileWidth + 1)} wide for these stiles.`);
+      if (dh < 2 * d.railWidth + 1) out.push(`Shaker doors need to be at least ${fraction(2 * d.railWidth + 1)} tall for these rails.`);
+      if (d.grooveDepth >= Math.min(d.stileWidth, d.railWidth) / 2) out.push('The groove is too deep for the stiles and rails.');
+      if (d.panelThickness >= r.thickness) out.push('The panel must be thinner than the door frame.');
+    }
+  }
   return out;
 }
 
@@ -157,6 +192,7 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
     const g = Math.max(DOOR_SIDE_REVEAL_MIN, r.reveal);
     const dw = (r.width - 2 * (g / 2) - (r.doors - 1) * g) / r.doors;
     const dh = hc - g;
+    const style = r.doorStyle ?? 'slab';
     for (let i = 0; i < r.doors; i++) {
       parts.push({
         name: r.doors === 1 ? 'Door' : i === 0 ? 'Left door' : 'Right door',
@@ -165,10 +201,72 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
         size: [dw, t, dh],
         material: m,
         stock: sheet,
+        pieces: style === 'shaker' ? shakerPieces(r, dw, t, dh) : undefined,
       });
     }
   }
   return parts;
+}
+
+function shaker(r: CabinetRecipe) {
+  return {
+    stileWidth: r.stileWidth ?? SHAKER.stileWidth,
+    railWidth: r.railWidth ?? SHAKER.railWidth,
+    panelThickness: r.panelThickness ?? SHAKER.panelThickness,
+    grooveDepth: r.grooveDepth ?? SHAKER.grooveDepth,
+    frameMaterial: r.frameMaterial ?? SHAKER.frameMaterial,
+  };
+}
+
+/**
+ * A shaker door w × t × h: two full-height stiles, two rails between them with stub tongues into
+ * the stiles' grooves, and a panel floating in the grooves. Pieces are modelled at their cut size
+ * (tongues and the panel's edges sit inside the grooves), so the cut list gives cutting sizes.
+ */
+export function shakerPieces(r: CabinetRecipe, w: number, t: number, h: number): CabinetPiece[] {
+  const d = shaker(r);
+  const s = d.stileWidth;
+  const rw = d.railWidth;
+  const gd = d.grooveDepth;
+  const pt = d.panelThickness;
+  const y0 = (t - pt) / 2; // grooves are centred in the frame's thickness
+  const frame = `${fraction(t)} ${d.frameMaterial.toLowerCase()}`;
+  const panelStock = `${fraction(pt)} ${r.material.toLowerCase()}`;
+  const rail = (name: string, z: number, tongueZ: number): CabinetPiece => ({
+    name,
+    material: d.frameMaterial,
+    stock: frame,
+    boxes: [
+      { at: [s, 0, z], size: [w - 2 * s, t, rw] },
+      // stub tongues into the stile grooves, cut back by the rail's own groove depth
+      { at: [s - gd, y0, tongueZ], size: [gd, pt, rw - gd] },
+      { at: [w - s, y0, tongueZ], size: [gd, pt, rw - gd] },
+    ],
+  });
+  return [
+    { name: 'Stile', material: d.frameMaterial, stock: frame, boxes: [{ at: [0, 0, 0], size: [s, t, h] }] },
+    { name: 'Stile', material: d.frameMaterial, stock: frame, boxes: [{ at: [w - s, 0, 0], size: [s, t, h] }] },
+    rail('Rail', 0, 0),
+    rail('Rail', h - rw, h - rw + gd),
+    {
+      name: 'Panel',
+      material: r.material,
+      stock: panelStock,
+      boxes: [{ at: [s - gd + PANEL_CLEARANCE / 2, y0, rw - gd + PANEL_CLEARANCE / 2], size: [w - 2 * s + 2 * gd - PANEL_CLEARANCE, pt, h - 2 * rw + 2 * gd - PANEL_CLEARANCE] }],
+    },
+  ];
+}
+
+/** Several boxes in one mesh (kept as separate solids, faces not merged). */
+function boxesMesh(boxes: { at: [number, number, number]; size: [number, number, number] }[]): Mesh {
+  const out = new Mesh();
+  for (const b of boxes) {
+    const one = boxMesh(b.size);
+    const ids = new Map<number, number>();
+    for (const [id, p] of one.verts) ids.set(id, out.newVertex(p.clone().add(new Vector3(...b.at))));
+    for (const f of one.faces.values()) out.addFace(f.outer.map((v) => ids.get(v)!), f.holes.map((hole) => hole.map((v) => ids.get(v)!)));
+  }
+  return out;
 }
 
 function boxMesh(size: [number, number, number]): Mesh {
@@ -192,10 +290,30 @@ export function buildCabinetInto(doc: WorkbenchDocument, cabinet: Group, r: Cabi
   for (const p of cabinetParts(r)) {
     const g = doc.newGroup(p.name);
     const first = p.component ? firsts.get(p.component) : undefined;
-    g.mesh = first ? Mesh.fromJSON(first.mesh.toJSON()) : boxMesh(p.size);
-    if (!first) for (const f of g.mesh.faces.values()) f.color = p.name === 'Back' ? BACK : WOOD;
+    if (first) {
+      g.mesh = Mesh.fromJSON(first.mesh.toJSON());
+      for (const c of first.children) {
+        const copy = doc.newGroup(c.name);
+        copy.mesh = Mesh.fromJSON(c.mesh.toJSON());
+        copy.matrix.copy(c.matrix);
+        copy.attributes = { ...c.attributes };
+        g.add(copy);
+      }
+    } else if (p.pieces) {
+      // an assembly: no geometry of its own, one group per piece (the cut list lists the pieces)
+      for (const piece of p.pieces) {
+        const c = doc.newGroup(piece.name);
+        c.mesh = boxesMesh(piece.boxes);
+        for (const f of c.mesh.faces.values()) f.color = piece.name === 'Panel' ? BACK : WOOD;
+        c.attributes = { material: piece.material, stock: piece.stock };
+        g.add(c);
+      }
+    } else {
+      g.mesh = boxMesh(p.size);
+      for (const f of g.mesh.faces.values()) f.color = p.name === 'Back' ? BACK : WOOD;
+    }
     g.matrix.makeTranslation(...p.at);
-    g.attributes = { material: p.material, stock: p.stock };
+    if (!p.pieces) g.attributes = { material: p.material, stock: p.stock };
     if (p.component) {
       if (first) g.componentId = first.componentId;
       else {
@@ -235,4 +353,47 @@ export function pruneUnusedComponents(doc: WorkbenchDocument): void {
   const used = new Set<number>();
   for (const g of doc.root.walk()) if (g.componentId != null) used.add(g.componentId);
   doc.components = doc.components.filter((c) => used.has(c.id));
+}
+
+/**
+ * A run of cabinets side by side, like a kitchen wall: one base cabinet per width, each from
+ * `base` with that width, and optionally a matching wall cabinet above each (`wall`'s other
+ * numbers, its back flush with the base cabinets' backs, its bottom `wallBottom` above the floor).
+ * Returns the run's group. Call inside a transaction.
+ */
+export function insertRun(
+  doc: WorkbenchDocument,
+  base: CabinetRecipe,
+  widths: number[],
+  opts: { wall?: CabinetRecipe; wallBottom?: number; parent?: Group; origin?: [number, number, number] } = {},
+): Group {
+  if (!widths.length) throw new Error('Give at least one cabinet width.');
+  const recipes = widths.map((width) => ({ ...base, width }));
+  const walls = opts.wall ? widths.map((width) => ({ ...opts.wall!, type: 'wall' as const, width })) : [];
+  const problems = [...recipes, ...walls].flatMap((r) => validateCabinet(r).map((p) => `${fraction(r.width)} ${CABINET_TYPE_NAMES[r.type].toLowerCase()}: ${p}`));
+  if (problems.length) throw new Error(problems.join(' '));
+  const run = doc.newGroup(`Cabinet run ${widths.map((w) => fraction(w).replace('"', '')).join(' + ')}`);
+  run.matrix.makeTranslation(...(opts.origin ?? [0, 0, 0]));
+  (opts.parent ?? doc.root).add(run);
+  let x = 0;
+  recipes.forEach((r, i) => {
+    insertCabinet(doc, r, run, [x, 0, 0]);
+    const w = walls[i];
+    if (w) insertCabinet(doc, w, run, [x, base.depth - w.depth, opts.wallBottom ?? 54]);
+    x += r.width;
+  });
+  run.attributes = { ...run.attributes, cabinetRun: { widths, uppers: walls.length > 0 } };
+  return run;
+}
+
+/** "15, 24, 36" (any unit, commas or spaces) -> widths, or null if any part isn't a length. */
+export function parseWidths(text: string, parse: (s: string) => number | null): number[] | null {
+  const parts = text.split(/[,;+]/).map((s) => s.trim()).filter(Boolean);
+  const out: number[] = [];
+  for (const p of parts) {
+    const v = parse(p);
+    if (v === null || !(v > 0)) return null;
+    out.push(v);
+  }
+  return out;
 }

@@ -146,6 +146,18 @@ enum SelfTest {
             }
         }
 
+        // a shaker run with uppers
+        let kitchen = Editor(document: ModelDocument(model: WBDocument()))
+        kitchen.undoManager = nil
+        var shakerBase = CabinetRecipe.defaults(.base)
+        shakerBase.doorStyle = "shaker"
+        kitchen.buildRun(shakerBase, widths: [15, 24], uppers: true)
+        let runGroup = kitchen.doc.root.children.first
+        let kRows = CutList.rows(kitchen.doc)
+        check("a shaker run builds two base cabinets with uppers and lists stiles, rails and panels",
+              runGroup?.children.count == 4 && kRows.contains { $0.name == "Stile" && $0.material == "Poplar" } && kRows.contains { $0.name == "Panel" } && !kRows.contains { $0.name == "Door" },
+              "\(runGroup?.children.map(\.name) ?? [])")
+
         // tags and scenes (no undo manager: these checks don't group undo steps)
         e.undoManager = nil
         check("the sample model has tags and scenes", e.doc.tags.count == 3 && e.doc.scenes.count == 2)

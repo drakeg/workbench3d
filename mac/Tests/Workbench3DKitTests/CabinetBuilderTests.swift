@@ -92,4 +92,35 @@ import simd
         let right = try #require(cab.children.first { $0.name == "Right side" })
         #expect(!doc.canReparent(left, to: right))
     }
+
+    @Test func shakerDoorsAtCuttingSize() throws {
+        var r = CabinetRecipe.defaults(.base)
+        r.doorStyle = "shaker"
+        r.doors = 2
+        r.width = 30
+        let pieces = CabinetBuilder.shakerPieces(r, w: 23.875, t: 0.75, h: 30.375)
+        #expect(pieces.map(\.name) == ["Stile", "Stile", "Rail", "Rail", "Panel"])
+        #expect(abs(pieces[2].bounds.x - (23.875 - 4.5 + 0.75)) < 1e-9)
+        #expect(abs(pieces[4].bounds.x - (23.875 - 4.5 + 0.75 - 1.0 / 16)) < 1e-9 && abs(pieces[4].bounds.y - 0.25) < 1e-9)
+        let doc = WBDocument()
+        let cab = try CabinetBuilder.insert(r, into: doc)
+        let rows = CutList.rows(doc)
+        #expect(!rows.contains { $0.name == "Door" })
+        #expect(rows.first { $0.name == "Stile" }?.qty == 4 && rows.first { $0.name == "Stile" }?.material == "Poplar")
+        #expect(rows.first { $0.name == "Panel" }?.qty == 2)
+        let doors = cab.children.filter { $0.name.hasSuffix("door") }
+        #expect(doors.count == 2 && doors[0].componentId == doors[1].componentId && doors[1].children.count == 5)
+    }
+
+    @Test func aRunWithUppers() throws {
+        let doc = WBDocument()
+        let run = try CabinetBuilder.insertRun(.defaults(.base), widths: [15, 24, 36], wall: .defaults(.wall), into: doc)
+        #expect(run.children.count == 6)
+        let walls = run.children.filter { CabinetBuilder.recipe(of: $0)?.type == .wall }
+        #expect(walls.map { CabinetBuilder.recipe(of: $0)!.width } == [15, 24, 36])
+        #expect(abs(walls[0].worldBounds.min.z - 54) < 1e-9 && abs(walls[0].worldBounds.max.y - 24) < 1e-9)
+        #expect(abs(doc.bounds.size.x - 75) < 1e-9)
+        #expect(CutList.rows(doc).filter { $0.name == "Side" }.reduce(0) { $0 + $1.qty } == 12)
+        #expect(throws: (any Error).self) { try CabinetBuilder.insertRun(.defaults(.base), widths: [24, 2], into: doc) }
+    }
 }

@@ -37,6 +37,32 @@ extension Editor {
         }
     }
 
+    /// Several cabinets side by side (a kitchen wall), optionally with matching uppers.
+    func buildRun(_ r: CabinetRecipe, widths: [Double], uppers: Bool) {
+        let b = doc.bounds
+        let origin = b.isEmpty ? V3(0, 0, r.type == .wall ? 54 : 0) : V3(b.max.x, max(0, b.min.y), r.type == .wall ? 54 : 0)
+        var wall: CabinetRecipe?
+        if uppers && r.type == .base {
+            var w = CabinetRecipe.defaults(.wall)
+            w.thickness = r.thickness
+            w.backThickness = r.backThickness
+            w.material = r.material
+            w.backMaterial = r.backMaterial
+            w.doorStyle = r.doorStyle
+            w.frameMaterial = r.frameMaterial
+            wall = w
+        }
+        let parent = context
+        do {
+            let run = try perform("Build cabinet run") { try CabinetBuilder.insertRun(r, widths: widths, wall: wall, into: doc, parent: parent, at: origin) }
+            select(Selection(groups: [run.id]))
+            zoomExtents()
+            showToast("\(run.children.count) cabinets built. Shop → Cut List gives one cutting plan for the whole run.")
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
     func rebuildCabinet(_ id: Int, _ r: CabinetRecipe) {
         guard let cab = doc.findGroup(id) else { return }
         let old = cab.name
@@ -61,12 +87,34 @@ struct CabinetBuilderView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("cabinet.last") private var lastJSON = ""
     @State private var r = CabinetRecipe.defaults(.base)
+    @State private var runText = ""
+    @State private var uppers = false
 
     private var units: UnitSettings { editor.doc.units }
     private func f(_ x: Double) -> String { Units.format(x, units: units) }
 
+    /// Widths typed for a run, or nil when the field is empty; [] when it can't be read.
+    private var runWidths: [Double]? {
+        let parts = runText.split(whereSeparator: { ",;+".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if parts.isEmpty { return nil }
+        let ws = parts.compactMap { Units.parse($0, units: units) }.filter { $0 > 0 }
+        return ws.count == parts.count ? ws : []
+    }
+
+    private func shakerBinding(_ key: WritableKeyPath<CabinetRecipe, Double?>, _ fallback: Double) -> Binding<Double> {
+        Binding(get: { r[keyPath: key] ?? fallback }, set: { r[keyPath: key] = $0 })
+    }
+
     var body: some View {
-        let problems = CabinetBuilder.validate(r)
+        var problems = CabinetBuilder.validate(r)
+        if let ws = runWidths {
+            if ws.isEmpty { problems.append("Run widths must be lengths separated by commas, like 15, 24, 36.") }
+            for w in ws {
+                var x = r
+                x.width = w
+                problems += CabinetBuilder.validate(x).map { "\(f(w)): \($0)" }
+            }
+        }
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -107,9 +155,35 @@ struct CabinetBuilderView: View {
                         Toggle("Stretchers instead of a top (for a countertop)", isOn: $r.stretchers)
                     }
                 }
-                Section(problems.isEmpty ? "\(r.name): \(CabinetBuilder.parts(r).count) parts" : "Can't build this yet") {
+                if r.doors > 0 {
+                    Section("Door style") {
+                        Picker("Style", selection: Binding(get: { r.isShaker ? "shaker" : "slab" }, set: { r.doorStyle = $0 })) {
+                            Text("Slab").tag("slab")
+                            Text("Shaker (frame and panel)").tag("shaker")
+                        }
+                        .pickerStyle(.segmented)
+                        if r.isShaker {
+                            HStack(spacing: Space.lg) {
+                                LengthField(label: "Stiles", value: shakerBinding(\.stileWidth, 2.25), units: units)
+                                LengthField(label: "Rails", value: shakerBinding(\.railWidth, 2.25), units: units)
+                                LengthField(label: "Panel", value: shakerBinding(\.panelThickness, 0.25), units: units)
+                                LengthField(label: "Groove", value: shakerBinding(\.grooveDepth, 0.375), units: units)
+                            }
+                            TextField("Frame wood", text: Binding(get: { r.frameMaterial ?? "Poplar" }, set: { r.frameMaterial = $0 }))
+                                .frame(maxWidth: 200)
+                        }
+                    }
+                }
+                if !isEditing {
+                    Section("Run (optional)") {
+                        TextField("Widths", text: $runText, prompt: Text("15, 24, 36"))
+                            .help("Build several cabinets side by side, one per width")
+                        if r.type == .base { Toggle("Matching wall cabinets above", isOn: $uppers) }
+                    }
+                }
+                Section(problems.isEmpty ? (runWidths.map { "\($0.count) cabinets side by side (\($0.map(f).joined(separator: " + ")))\(uppers && r.type == .base ? " with uppers" : ""). Parts of the first:" } ?? "\(r.name): \(CabinetBuilder.parts(r).count) parts") : "Can't build this yet") {
                     if problems.isEmpty {
-                        ForEach(partLines, id: \.name) { line in
+                        ForEach(partLines, id: \.key) { line in
                             HStack {
                                 Text("\(line.count)").monospacedDigit().frame(width: 24, alignment: .trailing)
                                 Text(line.name)
@@ -131,7 +205,9 @@ struct CabinetBuilderView: View {
                     .keyboardShortcut(.cancelAction)
                 Button(isEditing ? "Rebuild Cabinet" : "Build Cabinet") {
                     lastJSON = (try? String(data: JSONEncoder().encode(r), encoding: .utf8)) ?? ""
-                    if case .edit(let id) = mode { editor.rebuildCabinet(id, r) } else { editor.buildCabinet(r) }
+                    if case .edit(let id) = mode { editor.rebuildCabinet(id, r) }
+                    else if let ws = runWidths, !ws.isEmpty { editor.buildRun(r, widths: ws, uppers: uppers) }
+                    else { editor.buildCabinet(r) }
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -156,18 +232,24 @@ struct CabinetBuilderView: View {
     }
 
     /// Parts counted by component, with size (L × W × T) and stock.
-    private var partLines: [(name: String, count: Int, size: String, stock: String)] {
+    private var partLines: [(key: String, name: String, count: Int, size: String, stock: String)] {
         var order: [String] = []
         var lines: [String: (name: String, count: Int, size: String, stock: String)] = [:]
-        for p in CabinetBuilder.parts(r) {
-            let name = p.component ?? p.name
-            let d = [p.size.x, p.size.y, p.size.z].sorted()
-            if lines[name] == nil {
-                order.append(name)
-                lines[name] = (name, 0, "\(f(d[2])) × \(f(d[1])) × \(f(d[0]))", p.stock)
+        var shown = r
+        if let ws = runWidths, let first = ws.first { shown.width = first }
+        func count(_ name: String, _ size: V3, _ stock: String) {
+            let d = [size.x, size.y, size.z].sorted()
+            let key = "\(name)|\(f(d[2]))|\(f(d[1]))"
+            if lines[key] == nil {
+                order.append(key)
+                lines[key] = (name, 0, "\(f(d[2])) × \(f(d[1])) × \(f(d[0]))", stock)
             }
-            lines[name]!.count += 1
+            lines[key]!.count += 1
         }
-        return order.map { lines[$0]! }
+        for p in CabinetBuilder.parts(shown) {
+            if let pieces = p.pieces { for piece in pieces { count(piece.name, piece.bounds, piece.stock) } }
+            else { count(p.component ?? p.name, p.size, p.stock) }
+        }
+        return order.map { k in let l = lines[k]!; return (k, l.name, l.count, l.size, l.stock) }
     }
 }
