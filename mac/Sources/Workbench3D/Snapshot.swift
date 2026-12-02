@@ -107,6 +107,22 @@ enum Snapshot {
                 window.close()
             }
 
+            if wants("cabinet") {
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 680), styleMask: [.titled, .closable],
+                                      backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.title = "Cabinet Builder"
+                window.contentView = NSHostingView(rootView: CabinetBuilderView(editor: editor, mode: .new).themed())
+                window.center()
+                window.makeKeyAndOrderFront(nil)
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(window, to: "\(dir)/window-cabinet-\(mode).png")
+                }
+                window.close()
+            }
+
             if wants("settings") {
                 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400), styleMask: [.titled, .closable],
                                       backing: .buffered, defer: false)

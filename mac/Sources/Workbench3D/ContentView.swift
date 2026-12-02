@@ -312,8 +312,10 @@ struct OutlinerView: View {
                         .tag(n.id)
                         // drag a group onto another to move it inside; it stays where it is in the model
                         .draggable(String(n.id))
-                        .dropDestination(for: String.self) { items, _ in
-                            items.compactMap(Int.init).reduce(false) { $0 || editor.moveGroup($1, into: n.id) }
+                        .dropDestination(for: String.self) { items, _ -> Bool in
+                            var moved = false
+                            for id in items.compactMap(Int.init) where editor.moveGroup(id, into: n.id) { moved = true }
+                            return moved
                         }
                         .contextMenu {
                             Button("Edit") { editor.enterGroup(n.id) }
