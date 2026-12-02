@@ -47,6 +47,8 @@ app="${dest:A}/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/$name"
+# The SketchUp reader (openskp bundled for JavaScriptCore; scripts/build-mac-skp.mjs) and its licenses.
+cp -X "$here/Sources/$name/Resources/skp-parser.js" "$here/Sources/$name/Resources/skp-parser-LICENSES.txt" "$app/Contents/Resources/"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" -e "s/__VERSION__/$version/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then

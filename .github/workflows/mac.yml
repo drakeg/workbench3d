@@ -31,6 +31,8 @@ jobs:
         run: ./build.sh
       - name: Self-test
         timeout-minutes: 5
+        env:
+          APP_SKP_FIXTURE: ${{ github.workspace }}/tests/fixtures/sample.skp
         run: tools/selftest.sh
       - name: Snapshots
         timeout-minutes: 5

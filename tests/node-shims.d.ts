@@ -1,0 +1,9 @@
+// The few Node APIs tests use, so the project needs no @types/node (it targets browsers).
+declare module 'node:fs' {
+  export function readFileSync(path: string): Uint8Array;
+  export function readFileSync(path: string, encoding: 'utf8'): string;
+}
+declare module 'node:vm' {
+  export function createContext(sandbox?: object): object;
+  export function runInContext(code: string, context: object): unknown;
+}

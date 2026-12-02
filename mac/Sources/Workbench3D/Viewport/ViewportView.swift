@@ -47,6 +47,7 @@ final class ViewportNSView: MTKView {
             renderer = r
             delegate = r
         }
+        registerForDraggedTypes([.fileURL])
         setAccessibilityRole(.group)
         setAccessibilityLabel("3D model view")
     }
@@ -71,6 +72,23 @@ final class ViewportNSView: MTKView {
         super.setFrameSize(newSize)
         editor?.camera.size = newSize
         needsDisplay = true
+    }
+
+    // MARK: drag and drop (import SketchUp files)
+
+    private func droppedSkp(_ info: NSDraggingInfo) -> URL? {
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        return urls?.first { $0.pathExtension.lowercased() == "skp" }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedSkp(sender) != nil ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let url = droppedSkp(sender), let e = editor else { return false }
+        e.importFile(at: url)
+        return true
     }
 
     // MARK: helpers
