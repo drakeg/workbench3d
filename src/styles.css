@@ -570,7 +570,8 @@ button.primary:hover {
   cursor: pointer;
 }
 .outliner {
-  padding: 4px 0 8px;
+  /* the space below the last row is where a dragged group drops back to the top level */
+  padding: 4px 0 28px;
 }
 .ol-item {
   display: flex;
@@ -582,6 +583,10 @@ button.primary:hover {
 }
 .ol-item:hover {
   background: var(--hover);
+}
+.ol-item.drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
 }
 .ol-item.selected {
   background: var(--accent-soft);

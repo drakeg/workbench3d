@@ -35,7 +35,7 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 | WB-018 | P1 | 8 | Proposed | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
 | WB-019 | P1 | 3 | In progress (PR #49 merged; CSV/PDF export fixture PR pending; native parity remains) | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
 | WB-020 | P1 | 5 | Proposed | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
-| WB-021 | P1 | 5 | Proposed | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
+| WB-021 | P1 | 5 | In review (PR #74: cabinet components, cut-list quantities by component, Outliner drag-to-reparent on web; Mac Outliner drag follows) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
 | WB-022 | P1 | 5 | In progress (PRs #52, #55 and #56 merged; L-shaped parts remain) | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
 | WB-023 | P1 | 3 | In progress (PRs #60, #63, #64 merged; dialog reopen/persistence smoke in review) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
 | WB-024 | P1 | 5 | Proposed | Synthetic SKP import corpus, editing tool browser/native coverage, image and geometry regression fixtures in CI | WB-002, WB-008 |

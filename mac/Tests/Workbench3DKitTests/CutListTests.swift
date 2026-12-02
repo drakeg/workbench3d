@@ -113,6 +113,18 @@ private func valid(_ r: LayoutResult, kerf: Double, margin: Double = 0) -> Bool 
         #expect(abs(side.boardFeet - 0.75 * 23.25 * 34.5 * 2 / 144) < 1e-9)
     }
 
+    @Test func componentCopiesShareALine() {
+        let doc = WBDocument()
+        let left = box(doc, "Left side", 0.75, 24, 30, material: "Plywood")
+        let right = box(doc, "Right side", 0.75, 24, 30, material: "Plywood")
+        doc.components.append(ComponentDef(id: 99, name: "Side"))
+        left.componentId = 99
+        right.componentId = 99
+        let rows = CutList.rows(doc)
+        #expect(rows.count == 1)
+        #expect(rows[0].name == "Side" && rows[0].qty == 2)
+    }
+
     @Test func stockDefaults() {
         let doc = WBDocument()
         _ = box(doc, "Side", 0.75, 23.25, 34.5, material: "Plywood")
