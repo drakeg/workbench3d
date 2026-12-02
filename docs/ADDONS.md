@@ -44,6 +44,7 @@ Axes: **red = X**, **green = Y**, **blue = Z (up)**.
 | `api.THREE` | The three.js module, for `Vector3`, `Matrix4`… |
 | `api.doc` | The `WorkbenchDocument`: `root` group, `units`, `bounds()`, `findGroup(id)`, `newGroup(name)`. |
 | `api.context()` | The group being edited (the root if none). |
+| `api.zoomExtents()` | Fit the whole model in the view (after inserting something). |
 | `api.modelName()` | The open model's file name without `.wb3d` ("Untitled" if never saved), for titles and download names. |
 | `api.selection()` | `{ faces, edges, groups }` in the current context. |
 | `api.setSelection({ faces?, edges?, groups? })` | Select by id. |
