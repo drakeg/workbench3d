@@ -22,6 +22,8 @@ jobs:
         run: node scripts/validate-badges.mjs
       - name: Same version in package.json and Cargo
         run: node scripts/sync-version.mjs --check
+      - name: Mac SketchUp reader bundle is up to date with openskp
+        run: node scripts/build-mac-skp.mjs --check
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

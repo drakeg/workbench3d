@@ -103,6 +103,24 @@ enum SelfTest {
             }
         }
 
+        // SketchUp import through JavaScriptCore (CI passes the repo's sample file)
+        if let path = ProcessInfo.processInfo.environment["APP_SKP_FIXTURE"], !path.isEmpty {
+            do {
+                guard let scriptURL = SkpReader.scriptURL else { throw SkpReader.Failure.readerMissing }
+                let skp = try SkpReader.read(Data(contentsOf: URL(fileURLWithPath: path)), script: String(contentsOf: scriptURL, encoding: .utf8))
+                let into = WBDocument()
+                let r = SkpImport.run(skp, into: into, name: "sample")
+                let top = into.findGroup(r.groupId)
+                check("SketchUp import reads the sample through JavaScriptCore",
+                      top?.children.count == 3 && r.components == 1 && into.tags.map(\.name) == ["Cabinets"] && top?.mesh.faces.first?.value.holes.count == 1,
+                      "\(r)")
+            } catch {
+                check("SketchUp import reads the sample through JavaScriptCore", false, error.localizedDescription)
+            }
+            let junk = (try? SkpReader.read(Data([1, 2, 3, 4]), script: (try? String(contentsOf: SkpReader.scriptURL!, encoding: .utf8)) ?? "")) == nil
+            check("a damaged SketchUp file gives an error, not a crash", junk)
+        }
+
         // tags and scenes (no undo manager: these checks don't group undo steps)
         e.undoManager = nil
         check("the sample model has tags and scenes", e.doc.tags.count == 3 && e.doc.scenes.count == 2)

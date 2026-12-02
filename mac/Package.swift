@@ -12,6 +12,8 @@ let package = Package(
         .executableTarget(
             name: "Workbench3D",
             dependencies: ["Workbench3DKit"],
+            // Resources/ (the bundled SketchUp reader) is copied into the .app by build.sh.
+            exclude: ["Resources"],
             // App code runs on the main thread unless you say otherwise.
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),

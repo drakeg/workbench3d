@@ -68,6 +68,10 @@ struct ModelCommands: Commands {
         InspectorCommands()
 
         CommandGroup(after: .importExport) {
+            Button("Import SketchUp Model…") { editor?.chooseImport(window: NSApp.keyWindow) }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(editor == nil)
+            Divider()
             Button("Export STL…") { editor?.export(.stl, window: NSApp.keyWindow) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(editor == nil)
