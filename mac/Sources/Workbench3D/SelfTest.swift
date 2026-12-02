@@ -121,6 +121,31 @@ enum SelfTest {
             check("a damaged SketchUp file gives an error, not a crash", junk)
         }
 
+        // Cabinet Builder and moving parts between groups
+        let shop = Editor(document: ModelDocument(model: WBDocument()))
+        shop.undoManager = nil
+        var recipe = CabinetRecipe.defaults(.base)
+        recipe.width = 36
+        recipe.doors = 2
+        shop.buildCabinet(recipe)
+        let built = shop.doc.root.children.first
+        check("Cabinet Builder builds a 36\" base cabinet with two doors",
+              built?.name == "Base cabinet 36 × 24 × 34 1/2" && abs(shop.doc.bounds.size.x - 36) < 1e-9 && built?.children.filter { $0.name.hasSuffix("door") }.count == 2,
+              "\(built?.name ?? "nothing"), \(shop.doc.bounds.size)")
+        check("its cut list counts the sides and doors as pairs",
+              CutList.rows(shop.doc).filter { ["Side", "Door"].contains($0.name) }.allSatisfy { $0.qty == 2 })
+        if let cab = built {
+            check("Edit Cabinet finds the cabinet from one of its parts", { shop.select(Selection(groups: [cab.id])); return shop.selectedCabinet === cab }())
+            recipe.width = 30
+            shop.rebuildCabinet(cab.id, recipe)
+            check("Edit Cabinet rebuilds it in place", abs(shop.doc.bounds.size.x - 30) < 1e-9 && shop.doc.root.children.count == 1 && cab.name.hasPrefix("Base cabinet 30"))
+            if let shelf = cab.children.first(where: { $0.name == "Shelf" }) {
+                let before = shelf.worldBounds
+                shop.moveGroup(shelf.id, into: shop.doc.root.id)
+                check("moving a part out of a group keeps it in place", shelf.parent === shop.doc.root && (shelf.worldBounds.min - before.min).length < 1e-9)
+            }
+        }
+
         // tags and scenes (no undo manager: these checks don't group undo steps)
         e.undoManager = nil
         check("the sample model has tags and scenes", e.doc.tags.count == 3 && e.doc.scenes.count == 2)

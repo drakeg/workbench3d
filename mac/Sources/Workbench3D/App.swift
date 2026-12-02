@@ -157,6 +157,13 @@ struct ModelCommands: Commands {
         // equivalent with no modifier would swallow typing in the Measurements box.
         CommandMenu("Draw") { toolButtons([.line, .arc, .rect, .circle, .polygon, .dimension, .section]) }
         CommandMenu("Shop") {
+            Button("Cabinet Builder…") { editor?.cabinetSheet = .new }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(editor == nil)
+            Button("Edit Cabinet…") { if let e = editor, let c = e.selectedCabinet { e.cabinetSheet = .edit(c.id) } }
+                .keyboardShortcut("k", modifiers: [.command, .shift, .option])
+                .disabled(editor?.selectedCabinet == nil)
+            Divider()
             Button("Cut List…") { editor?.showCutList = true }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(editor == nil)

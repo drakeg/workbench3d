@@ -43,6 +43,9 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { editor.showCutList }, set: { editor.showCutList = $0 })) {
             CutListView(editor: editor)
         }
+        .sheet(item: Binding(get: { editor.cabinetSheet }, set: { editor.cabinetSheet = $0 })) { mode in
+            CabinetBuilderView(editor: editor, mode: mode)
+        }
         .onAppear {
             editor.undoManager = undoManager
             editor.fileURL = fileURL
@@ -307,8 +310,15 @@ struct OutlinerView: View {
                     Label(n.name, systemImage: n.symbol)
                         .foregroundStyle(n.hidden ? .secondary : .primary)
                         .tag(n.id)
+                        // drag a group onto another to move it inside; it stays where it is in the model
+                        .draggable(String(n.id))
+                        .dropDestination(for: String.self) { items, _ in
+                            items.compactMap(Int.init).reduce(false) { $0 || editor.moveGroup($1, into: n.id) }
+                        }
                         .contextMenu {
                             Button("Edit") { editor.enterGroup(n.id) }
+                            Button("Move to Top Level") { _ = editor.moveGroup(n.id, into: editor.doc.root.id) }
+                                .disabled(editor.doc.findGroup(n.id)?.parent === editor.doc.root)
                         }
                 }
             }
@@ -385,6 +395,9 @@ private struct GroupInfo: View {
             Picker("Tag", selection: Binding(get: { group.tag }, set: { editor.tagSelection($0) })) {
                 Text("Untagged").tag("")
                 ForEach(editor.doc.tags, id: \.name) { Text($0.name).tag($0.name) }
+            }
+            if CabinetBuilder.recipe(of: group) != nil {
+                Button("Edit Cabinet…") { editor.cabinetSheet = .edit(group.id) }
             }
             LabeledContent("Faces", value: "\(group.mesh.faces.count)")
             if let id = group.componentId {

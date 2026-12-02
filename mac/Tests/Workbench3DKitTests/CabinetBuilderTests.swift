@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+import simd
+@testable import Workbench3DKit
+
+/// Mirrors tests/cabinetBuilder.test.ts: the same recipe gives the same parts on web and Mac.
+@Suite struct CabinetBuilderTests {
+    private func overlaps(_ ps: [CabinetPart]) -> [String] {
+        var out: [String] = []
+        for i in ps.indices {
+            for j in ps.indices where j > i {
+                let a = ps[i], b = ps[j]
+                let ix = min(a.at.x + a.size.x, b.at.x + b.size.x) - max(a.at.x, b.at.x)
+                let iy = min(a.at.y + a.size.y, b.at.y + b.size.y) - max(a.at.y, b.at.y)
+                let iz = min(a.at.z + a.size.z, b.at.z + b.size.z) - max(a.at.z, b.at.z)
+                if ix > 1e-9 && iy > 1e-9 && iz > 1e-9 { out.append("\(a.name)/\(b.name)") }
+            }
+        }
+        return out
+    }
+
+    @Test(arguments: CabinetRecipe.Kind.allCases) func defaultsHaveNoOverlaps(_ k: CabinetRecipe.Kind) {
+        let r = CabinetRecipe.defaults(k)
+        #expect(CabinetBuilder.validate(r).isEmpty)
+        #expect(overlaps(CabinetBuilder.parts(r)).isEmpty)
+    }
+
+    @Test func baseCabinetPartSizes() {
+        let ps = CabinetBuilder.parts(.defaults(.base))
+        func p(_ n: String) -> CabinetPart { ps.first { $0.name == n }! }
+        #expect(p("Left side").size == V3(0.75, 24, 30.5))
+        #expect(p("Bottom").size == V3(22.5, 23.75, 0.75))
+        #expect(p("Back").size == V3(22.5, 0.25, 30.5))
+        #expect(p("Back").stock == "1/4\" plywood" && p("Left side").stock == "3/4\" plywood")
+        #expect(abs(p("Door").size.x - (24 - 0.125)) < 1e-9)
+        #expect(!ps.contains { $0.name == "Top" })
+    }
+
+    @Test func refusesImpossibleNumbers() {
+        var r = CabinetRecipe.defaults(.base)
+        r.width = 2
+        #expect(CabinetBuilder.validate(r).first?.hasPrefix("Width must be at least") == true)
+        let doc = WBDocument()
+        #expect(throws: (any Error).self) { try CabinetBuilder.insert(r, into: doc) }
+        #expect(doc.root.children.isEmpty)
+    }
+
+    @Test func buildsComponentsAndACutList() throws {
+        let doc = WBDocument()
+        let cab = try CabinetBuilder.insert(.defaults(.base), into: doc)
+        #expect(cab.name == "Base cabinet 24 × 24 × 34 1/2")
+        func by(_ n: String) -> Group { cab.children.first { $0.name == n }! }
+        #expect(by("Left side").componentId != nil && by("Left side").componentId == by("Right side").componentId)
+        let rows = CutList.rows(doc)
+        #expect(rows.first { $0.name == "Side" }?.qty == 2)
+        #expect(rows.reduce(0) { $0 + $1.qty } == cab.children.count)
+    }
+
+    @Test func rebuildsInPlaceAndRoundTripsTheRecipe() throws {
+        let doc = WBDocument()
+        let cab = try CabinetBuilder.insert(.defaults(.base), into: doc, at: V3(5, 6, 0))
+        let comps = doc.components.count
+        var r = try #require(CabinetBuilder.recipe(of: cab))
+        #expect(r == .defaults(.base))
+        r.width = 36
+        r.doors = 2
+        try CabinetBuilder.build(into: cab, doc: doc, recipe: r)
+        #expect(abs(doc.bounds.max.x - 41) < 1e-9)
+        #expect(doc.components.count == comps + 0)
+        let again = try WBDocument(data: doc.data())
+        #expect(CabinetBuilder.recipe(of: again.root.children[0]) == r)
+    }
+
+    @Test func readsARecipeSavedByTheWebApp() throws {
+        // the web app stores the same field names; a partial recipe takes the type's defaults
+        let g = Group(id: 1, name: "Cab")
+        g.attributes["cabinet"] = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"type":"wall","width":36,"doors":1}"#.utf8))
+        let r = try #require(CabinetBuilder.recipe(of: g))
+        #expect(r.type == .wall && r.width == 36 && r.doors == 1 && r.depth == 12)
+    }
+
+    @Test func reparentKeepsTheWorldPosition() throws {
+        let doc = WBDocument()
+        let cab = try CabinetBuilder.insert(.defaults(.base), into: doc, at: V3(10, 5, 2))
+        let shelf = try #require(cab.children.first { $0.name == "Shelf" })
+        let before = shelf.worldMatrix
+        #expect(doc.reparent(shelf, to: doc.root))
+        #expect(shelf.parent === doc.root)
+        #expect(shelf.worldMatrix.isClose(to: before))
+        #expect(!doc.canReparent(cab, to: cab.children[0]))
+        let left = try #require(cab.children.first { $0.name == "Left side" })
+        let right = try #require(cab.children.first { $0.name == "Right side" })
+        #expect(!doc.canReparent(left, to: right))
+    }
+}

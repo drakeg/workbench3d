@@ -128,6 +128,25 @@ extension Editor {
     }
 }
 
+extension Editor {
+    /// Move a group inside another (or to the top level), keeping it where it is in the model.
+    /// One undo step; explains a refused move.
+    @discardableResult
+    func moveGroup(_ id: Int, into parentId: Int) -> Bool {
+        guard let g = doc.findGroup(id) else { return false }
+        let parent = parentId == doc.root.id ? doc.root : doc.findGroup(parentId)
+        guard let parent, g.parent !== parent else { return false }
+        guard doc.canReparent(g, to: parent) else {
+            showToast("Can't move \(g.name) there: not into itself, its own contents, or a copy of the same component.")
+            return false
+        }
+        perform(parent === doc.root ? "Move Out of Group" : "Move into \(parent.name)") { doc.reparent(g, to: parent) }
+        enterGroup(parent.id)
+        select(Selection(groups: [id]))
+        return true
+    }
+}
+
 // MARK: sidebar
 
 enum SidebarPanel: String, CaseIterable, Identifiable {
