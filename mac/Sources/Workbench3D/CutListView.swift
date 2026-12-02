@@ -212,8 +212,21 @@ struct StockDrawing: View {
     }
 }
 
-/// A length typed in any unit (3/4", 19mm); applied on Return or when the field loses focus.
+/// A length typed in any unit (3/4", 19mm), with its label, for a row of controls.
 struct LengthField: View {
+    let label: String
+    @Binding var value: Double
+    let units: UnitSettings
+
+    var body: some View {
+        LabeledContent(label) { LengthInput(label: label, value: $value, units: units) }
+            .fixedSize()
+    }
+}
+
+/// The text box of a length: applied on Return or when it loses focus; shows the value in the
+/// model's units otherwise. Use it in a Form row inside LabeledContent.
+struct LengthInput: View {
     let label: String
     @Binding var value: Double
     let units: UnitSettings
@@ -221,18 +234,17 @@ struct LengthField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        LabeledContent(label) {
-            TextField(label, text: $text)
-                .labelsHidden()
-                .frame(width: 80)
-                .monospacedDigit()
-                .focused($focused)
-                .onSubmit(commit)
-                .onChange(of: focused) { _, f in if !f { commit() } }
-        }
-        .fixedSize()
-        .onAppear { text = Units.format(value, units: units) }
-        .onChange(of: value) { _, v in if !focused { text = Units.format(v, units: units) } }
+        TextField(label, text: $text)
+            .labelsHidden()
+            .frame(width: 96)
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .focused($focused)
+            .onSubmit(commit)
+            .onChange(of: focused) { _, f in if !f { commit() } }
+            .onAppear { text = Units.format(value, units: units) }
+            .onChange(of: value) { _, v in if !focused { text = Units.format(v, units: units) } }
+            .accessibilityLabel(label)
     }
 
     private func commit() {

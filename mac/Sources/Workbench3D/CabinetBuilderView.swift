@@ -101,6 +101,12 @@ struct CabinetBuilderView: View {
         return ws.count == parts.count ? ws : []
     }
 
+    /// A form row: label on the left, the length box on the right.
+    private func row(_ label: String, _ value: Binding<Double>, help: String? = nil) -> some View {
+        LabeledContent(label) { LengthInput(label: label, value: value, units: units) }
+            .help(help ?? "")
+    }
+
     private func shakerBinding(_ key: WritableKeyPath<CabinetRecipe, Double?>, _ fallback: Double) -> Binding<Double> {
         Binding(get: { r[keyPath: key] ?? fallback }, set: { r[keyPath: key] = $0 })
     }
@@ -130,32 +136,22 @@ struct CabinetBuilderView: View {
                     .pickerStyle(.segmented)
                 }
                 Section("Size (outside)") {
-                    HStack(spacing: Space.lg) {
-                        LengthField(label: "Width", value: $r.width, units: units)
-                        LengthField(label: "Depth", value: $r.depth, units: units)
-                        LengthField(label: "Height", value: $r.height, units: units)
-                    }
+                    row("Width", $r.width)
+                    row("Depth", $r.depth, help: "Carcass depth, not counting the doors")
+                    row("Height", $r.height, help: r.type == .wall ? nil : "Including the toe kick")
                 }
                 Section("Material") {
-                    HStack(spacing: Space.lg) {
-                        LengthField(label: "Sheet", value: $r.thickness, units: units)
-                        LengthField(label: "Back", value: $r.backThickness, units: units)
-                        TextField("Material", text: Binding(get: { r.material }, set: { r.material = $0; r.backMaterial = $0 }))
-                            .frame(maxWidth: 160)
-                    }
+                    row("Sheet thickness", $r.thickness, help: "3/4\" plywood is often 23/32\"")
+                    row("Back thickness", $r.backThickness)
+                    TextField("Material", text: Binding(get: { r.material }, set: { r.material = $0; r.backMaterial = $0 }))
                 }
                 Section("Inside and doors") {
-                    HStack(spacing: Space.lg) {
-                        Stepper("Shelves: \(r.shelves)", value: $r.shelves, in: 0...12)
-                        Picker("Doors", selection: $r.doors) { ForEach(0...2, id: \.self) { Text("\($0)").tag($0) } }
-                            .fixedSize()
-                        LengthField(label: "Door gap", value: $r.reveal, units: units)
-                    }
+                    Stepper("Shelves: \(r.shelves)", value: $r.shelves, in: 0...12)
+                    Picker("Doors", selection: $r.doors) { ForEach(0...2, id: \.self) { Text("\($0)").tag($0) } }
+                    if r.doors > 0 { row("Door gap", $r.reveal) }
                     if r.type != .wall {
-                        HStack(spacing: Space.lg) {
-                            LengthField(label: "Toe kick", value: $r.toeKickHeight, units: units)
-                            LengthField(label: "set back", value: $r.toeKickDepth, units: units)
-                        }
+                        row("Toe kick height", $r.toeKickHeight)
+                        row("Toe kick set back", $r.toeKickDepth)
                     }
                     if r.type == .base {
                         Toggle("Stretchers instead of a top (for a countertop)", isOn: $r.stretchers)
@@ -167,16 +163,12 @@ struct CabinetBuilderView: View {
                             Text("Slab").tag("slab")
                             Text("Shaker (frame and panel)").tag("shaker")
                         }
-                        .pickerStyle(.segmented)
                         if r.isShaker {
-                            HStack(spacing: Space.lg) {
-                                LengthField(label: "Stiles", value: shakerBinding(\.stileWidth, 2.25), units: units)
-                                LengthField(label: "Rails", value: shakerBinding(\.railWidth, 2.25), units: units)
-                                LengthField(label: "Panel", value: shakerBinding(\.panelThickness, 0.25), units: units)
-                                LengthField(label: "Groove", value: shakerBinding(\.grooveDepth, 0.375), units: units)
-                            }
+                            row("Stile width", shakerBinding(\.stileWidth, 2.25))
+                            row("Rail width", shakerBinding(\.railWidth, 2.25))
+                            row("Panel thickness", shakerBinding(\.panelThickness, 0.25))
+                            row("Groove depth", shakerBinding(\.grooveDepth, 0.375))
                             TextField("Frame wood", text: Binding(get: { r.frameMaterial ?? "Poplar" }, set: { r.frameMaterial = $0 }))
-                                .frame(maxWidth: 200)
                         }
                     }
                 }
