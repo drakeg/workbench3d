@@ -1188,3 +1188,45 @@ input.switch:checked::after {
 .in-dialog.settings-cards .settings-group:first-child {
   margin-top: 4px;
 }
+
+/* Cabinet Builder */
+.cabinet-builder fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  margin: 0 0 10px;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.cabinet-builder legend {
+  padding: 0 4px;
+  color: var(--muted);
+}
+.cabinet-builder label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.cabinet-builder input[aria-invalid] {
+  outline: 2px solid #c62828;
+}
+.cabinet-builder .error {
+  color: #c62828;
+}
+.cabinet-builder .cb-type {
+  margin-bottom: 10px;
+}
+.cabinet-builder .cb-type button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+table.cutlist.compact td {
+  padding: 2px 8px;
+}
+.welcome-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

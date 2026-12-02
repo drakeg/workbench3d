@@ -72,6 +72,8 @@ export interface WorkbenchAPI {
   registerCommand(cmd: Command): void;
   /** Make a change as one undo step. */
   transact<T>(label: string, fn: () => T): T;
+  /** Fit the whole model in the view. */
+  zoomExtents(): void;
   /** A rectangular solid in its own group, e.g. a board or a cabinet panel. */
   createBox(o: BoxOptions): Group;
   /** A profile pushed to a length in its own group, e.g. steel tube or angle. */
@@ -121,6 +123,7 @@ export function createAPI(app: App, addOnId = 'core'): WorkbenchAPI {
     registerTool: (tool) => app.registerTool(tool),
     registerCommand: (cmd) => app.registerCommand({ menu: 'Add-ons', ...cmd }),
     transact: (label, fn) => app.doc.transact(label, fn),
+    zoomExtents: () => app.vp.zoomExtents(app.modelBounds()),
     createBox(o) {
       const g = app.doc.newGroup(o.name ?? 'Box');
       const { width: w, depth: d, height: h } = o;

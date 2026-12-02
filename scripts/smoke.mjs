@@ -759,5 +759,48 @@ await page.waitForFunction(() => window.workbench.doc.root.children.length === 0
 check('Don\'t Save creates a new model only after explicit confirmation',
   (await state()).groups === 0);
 
+// WB-027: Cabinet Builder — build a 36" base cabinet with two doors, check parts and cut list, then edit it.
+await page.evaluate(() => window.workbench.runCommand('cabinet.build'));
+const builder = page.locator('.modal').filter({ has: page.locator('form.cabinet-builder') });
+await builder.waitFor();
+await builder.locator('[data-type=base]').click();
+await builder.locator('input[name=width]').fill('36');
+await builder.locator('select[name=doors]').selectOption('2');
+await builder.locator('input[name=shelves]').fill('2');
+await page.waitForTimeout(100);
+const preview = await builder.locator('.cb-summary').innerText();
+await page.screenshot({ path: `${out}/cabinet-builder.png` });
+await builder.locator('.modal-footer button.primary').click();
+await page.waitForFunction(() => window.workbench.doc.root.children.some((g) => g.attributes?.cabinet));
+const built = await page.evaluate(() => {
+  const cab = window.workbench.doc.root.children.find((g) => g.attributes?.cabinet);
+  const b = cab.worldBounds();
+  return { name: cab.name, parts: cab.children.map((p) => p.name), width: b.max.x - b.min.x, height: b.max.z - b.min.z, comps: window.workbench.doc.components.map((c) => c.name) };
+});
+check('Cabinet Builder builds a 36" base cabinet with two doors and two shelves',
+  built.name === 'Base cabinet 36 × 24 × 34 1/2' && Math.abs(built.width - 36) < 1e-6 && Math.abs(built.height - 34.5) < 1e-6 &&
+  built.parts.includes('Left door') && built.parts.includes('Shelf 2') && built.comps.includes('Door') && preview.includes('Door'), { built, preview });
+await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
+await page.waitForSelector('.cutlist-view .cutlist tbody tr');
+const cabRows = await page.$$eval('.cutlist-view .cutlist tbody tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent)));
+check('its cut list counts sides, shelves and doors as pairs and keeps the 1/4" back separate',
+  ['Side', 'Shelf', 'Door'].every((n) => cabRows.some((r) => r[1] === n && r[0] === '2')) && cabRows.some((r) => r[1] === 'Back' && r[3] === '1/4"'), cabRows);
+await page.click('[role=tab][data-tab=layout]');
+await page.screenshot({ path: `${out}/cabinet-builder-layout.png` });
+await page.keyboard.press('Escape');
+await page.evaluate(() => window.workbench.runCommand('cabinet.edit'));
+await builder.waitFor();
+check('Edit Cabinet opens with the cabinet\'s own numbers', (await builder.locator('input[name=width]').inputValue()).startsWith('3\' 0'), await builder.locator('input[name=width]').inputValue());
+await builder.locator('input[name=width]').fill('30');
+await builder.locator('.modal-footer button.primary').click();
+await page.waitForFunction(() => window.workbench.doc.root.children.some((g) => g.name.startsWith('Base cabinet 30')));
+const edited = await page.evaluate(() => {
+  const app = window.workbench;
+  const cab = app.doc.root.children.find((g) => g.attributes?.cabinet);
+  const b = cab.worldBounds();
+  return { w: b.max.x - b.min.x, undo: app.doc.undoStack.at(-1)?.label, cabinets: app.doc.root.children.length };
+});
+check('Edit Cabinet rebuilds it in place as one undo step', Math.abs(edited.w - 30) < 1e-6 && edited.undo.startsWith('Edit Base cabinet 36') && edited.cabinets === 1, edited);
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

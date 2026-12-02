@@ -26,5 +26,6 @@ export const icons = {
   settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>'),
   board: svg('<path d="M3 15l12-7 6 3.5-12 7z"/><path d="M3 15v2l6 3.5v-2M21 11.5v2l-12 7"/><path d="M8 12.5l1.5.9M12 10.3l1.5.9"/>'),
   steel: svg('<path d="M4 7h16v10H4z"/><path d="M7 10h10v4H7z"/>'),
+  cabinet: svg('<rect x="4" y="3.5" width="16" height="15" rx="0.5"/><path d="M12 3.5v15M4 18.5v2M20 18.5v2"/><path d="M9.5 10v2.5M14.5 10v2.5"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/>'),
 };
