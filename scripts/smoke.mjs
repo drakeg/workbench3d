@@ -158,6 +158,25 @@ check('cutting plan downloads as a PDF', pdfDownload.suggestedFilename() === 'cu
 await (await import('node:fs')).promises.copyFile(await pdfDownload.path(), `${out}/cutting-plan.pdf`);
 await page.click('.modal-footer button:not(.primary)');
 
+// WB-023: close and reopen the real dialog, rather than only checking the
+// current DOM after a recompute. Stock dimensions and cutting settings are
+// stored per add-on and must still be there in the next dialog instance.
+await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
+await page.waitForSelector('.cutlist-view');
+await page.click('[role=tab][data-tab=layout]');
+const reopenedSettings = await page.evaluate(() => ({
+  kerf: document.querySelector('.cut-settings input[name=kerf]')?.value,
+  margin: document.querySelector('.cut-settings input[name=margin]')?.value,
+  width: document.querySelector('.cut-group input[name=width]')?.value,
+  groups: document.querySelectorAll('.cut-group').length,
+}));
+check('reopened cut list retains kerf and trim margin',
+  reopenedSettings.kerf === '1/4"' && reopenedSettings.margin === '1/16"', reopenedSettings);
+check('reopened cut list retains stock width and group count',
+  (reopenedSettings.width === '60"' || reopenedSettings.width === "5' 0\"")
+    && reopenedSettings.groups === stockGroupsBefore, reopenedSettings);
+await page.click('.modal-footer button:not(.primary)');
+
 await page.keyboard.press('Shift+Z');
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/model.png` });
