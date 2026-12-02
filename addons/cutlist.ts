@@ -52,16 +52,18 @@ function parts(root: Group): Group[] {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const key64 = (n: number) => Math.round(n * 64);
 
-function collectRows(api: WorkbenchAPI): Row[] {
+export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
   const rows: Row[] = [];
   for (const g of parts(api.doc.root)) {
     const s = g.mesh.bounds().getSize(new api.THREE.Vector3());
     const [t, w, l] = [s.x, s.y, s.z].sort((a, b) => a - b);
     const material = String(g.attributes.material ?? '');
     const stock = String(g.attributes.stock ?? '');
-    const existing = rows.find((r) => r.name === g.name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l));
+    // component copies are listed under the component's name, so twins land on one line
+    const name = api.doc.partName(g);
+    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l));
     if (existing) existing.qty++;
-    else rows.push({ name: g.name, material, stock, t, w, l, qty: 1 });
+    else rows.push({ name, material, stock, t, w, l, qty: 1 });
   }
   rows.sort((a, b) => a.material.localeCompare(b.material) || b.t - a.t || b.l - a.l);
   return rows;

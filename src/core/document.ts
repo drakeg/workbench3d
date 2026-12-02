@@ -452,6 +452,44 @@ export class WorkbenchDocument {
     return def;
   }
 
+  /**
+   * Move `g` into `newParent` without moving it in the world: its matrix is rewritten relative to
+   * the new parent. Refuses (returns false) to move a group into itself or its own contents, or
+   * into a group that is a copy of the same component. Changing a component's contents updates its
+   * other copies. Call inside a transaction.
+   */
+  reparent(g: Group, newParent: Group): boolean {
+    if (!this.canReparent(g, newParent)) return false;
+    const old = g.parent!;
+    const world = g.worldMatrix();
+    old.remove(g);
+    newParent.add(g);
+    g.matrix.copy(newParent.worldMatrix().invert().multiply(world));
+    for (const a of [old, newParent]) {
+      const inst = [a, ...this.ancestors(a)].find((x) => x.componentId != null);
+      if (inst) this.syncComponent(inst);
+    }
+    return true;
+  }
+
+  /** Whether reparent(g, newParent) would do anything (see reparent). */
+  canReparent(g: Group, newParent: Group): boolean {
+    if (!g.parent || g.parent === newParent || g === newParent || isAncestor(g, newParent)) return false;
+    if (g.componentId != null && [newParent, ...this.ancestors(newParent)].some((a) => a.componentId === g.componentId)) return false;
+    return true;
+  }
+
+  private ancestors(g: Group): Group[] {
+    const out: Group[] = [];
+    for (let p = g.parent; p; p = p.parent) out.push(p);
+    return out;
+  }
+
+  /** A part's name in the cut list: its component's name for component copies, else its own. */
+  partName(g: Group): string {
+    return (g.componentId != null && this.component(g.componentId)?.name) || g.name;
+  }
+
   /** Copy an edited instance's contents to every other instance of the same component. */
   syncComponent(source: Group): void {
     if (source.componentId == null) return;

@@ -183,7 +183,9 @@ public enum CutList {
             let s = g.mesh.bounds().size
             let d = [s.x, s.y, s.z].sorted()
             let material = text(g.attributes["material"]), stock = text(g.attributes["stock"])
-            let row = CutRow(name: g.name, material: material, stock: stock, t: d[0], w: d[1], l: d[2], qty: 1)
+            // component copies are listed under the component's name, so twins land on one line
+            let name = g.componentId.flatMap { doc.component($0)?.name } ?? g.name
+            let row = CutRow(name: name, material: material, stock: stock, t: d[0], w: d[1], l: d[2], qty: 1)
             if let i = rows.firstIndex(where: { $0.id == row.id }) { rows[i].qty += 1 } else { rows.append(row) }
         }
         return rows.sorted { a, b in

@@ -685,12 +685,55 @@ export class UI {
           app.setSelection({ groups: [c.id] });
         };
         item.ondblclick = () => app.enterGroup(c.id);
+        // Drag a group onto another to move it inside (it stays where it is in the model);
+        // drop it on the empty part of the list to move it back to the top level.
+        item.draggable = true;
+        item.dataset.groupId = String(c.id);
+        item.ondragstart = (e) => {
+          e.dataTransfer?.setData('application/x-workbench3d-group', String(c.id));
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        };
+        item.ondragover = (e) => {
+          if (!e.dataTransfer?.types.includes('application/x-workbench3d-group')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          item.classList.add('drop-target');
+        };
+        item.ondragleave = () => item.classList.remove('drop-target');
+        item.ondrop = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          item.classList.remove('drop-target');
+          this.moveGroupInto(Number(e.dataTransfer?.getData('application/x-workbench3d-group')), c.id);
+        };
         this.outliner.append(item);
         build(c, depth + 1);
       }
     };
     build(app.doc.root, 0);
     if (!app.doc.root.children.length) this.outliner.append(h('p', { class: 'muted' }, ['Groups you make appear here.']));
+    this.outliner.ondragover = (e) => {
+      if (e.dataTransfer?.types.includes('application/x-workbench3d-group')) e.preventDefault();
+    };
+    this.outliner.ondrop = (e) => {
+      e.preventDefault();
+      this.moveGroupInto(Number(e.dataTransfer?.getData('application/x-workbench3d-group')), app.doc.root.id);
+    };
+  }
+
+  /** Move a group inside another (or to the top level), keeping it where it is in the model. */
+  moveGroupInto(groupId: number, parentId: number): void {
+    const app = this.app;
+    const g = app.doc.findGroup(groupId);
+    const parent = parentId === app.doc.root.id ? app.doc.root : app.doc.findGroup(parentId);
+    if (!g || !parent || g.parent === parent) return;
+    if (!app.doc.canReparent(g, parent)) {
+      app.toast(`Can't move ${g.name} there: not into itself, its own contents, or a copy of the same component.`, 'error');
+      return;
+    }
+    app.doc.transact(parent === app.doc.root ? 'Move Out of Group' : `Move into ${parent.name}`, () => app.doc.reparent(g, parent));
+    app.enterGroup(parent.id);
+    app.setSelection({ groups: [groupId] });
   }
 
   /** First-run quick start card. */

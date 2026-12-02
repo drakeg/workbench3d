@@ -699,8 +699,10 @@ check('built-in sample cabinet inserts six plywood parts', cabinetDemo.parts ===
   cabinetDemo.material.every((m) => m === 'Plywood'), cabinetDemo);
 await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
 await page.waitForSelector('.cutlist-view .cutlist tbody tr');
-const cabinetRows = await page.locator('.cutlist-view .cutlist tbody tr').count();
-check('sample cabinet cut list contains six part rows', cabinetRows === 6, cabinetRows);
+const cabinetRows = await page.$$eval('.cutlist-view .cutlist tbody tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent)));
+// WB-021: the twin sides and the top/bottom are component copies, one line each with qty 2
+check('sample cabinet cut list counts its six panels on four lines',
+  cabinetRows.length === 4 && cabinetRows.reduce((n, r) => n + Number(r[0]), 0) === 6 && cabinetRows.some((r) => r[0] === '2' && r[1] === 'Side'), cabinetRows);
 await page.click('.cutlist-view [data-tab=layout]');
 const cabinetSheets = await page.locator('.cutlist-view .cut-sheet').count();
 const tooLarge = await page.locator('.cutlist-view .cut-groups .error').count();
@@ -716,6 +718,30 @@ await page.screenshot({ path: `${out}/cabinet-cost-estimate.png` });
 await page.screenshot({ path: `${out}/cabinet-demo.png` });
 
 await page.keyboard.press('Escape'); // close the Cut List before testing the unsaved-file prompt
+// WB-021: drag a part out of the cabinet in the Outliner; it stays where it is in the model.
+const shelfBefore = await page.evaluate(() => {
+  const shelf = window.workbench.doc.root.children[0].children.find((g) => g.name === 'Shelf');
+  const b = shelf.worldBounds();
+  return { id: shelf.id, min: b.min.toArray() };
+});
+// HTML5 drag events with a real DataTransfer, as the browser sends them for a mouse drag
+await page.evaluate(() => {
+  const item = [...document.querySelectorAll('.outliner .ol-item')].find((i) => i.textContent.endsWith('Shelf'));
+  const list = document.querySelector('.outliner');
+  const dt = new DataTransfer();
+  item.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+  list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  list.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  item.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+});
+const shelfAfter = await page.evaluate((id) => {
+  const app = window.workbench;
+  const g = app.doc.findGroup(id);
+  return { top: g.parent === app.doc.root, min: g.worldBounds().min.toArray(), undo: app.doc.undoStack.at(-1)?.label };
+}, shelfBefore.id);
+check('dragging a part out in the Outliner keeps it in place, as one undo step',
+  shelfAfter.top && shelfAfter.min.every((v, i) => Math.abs(v - shelfBefore.min[i]) < 1e-6) && shelfAfter.undo === 'Move Out of Group', { shelfBefore, shelfAfter });
+if (shelfAfter.undo === 'Move Out of Group') await page.evaluate(() => window.workbench.doc.undo());
 // WB-017: dirty model must not be discarded unless the user explicitly chooses it.
 await page.evaluate(() => { window.workbench.doc.dirty = true; window.workbench.runCommand('file.new'); });
 const unsavedPrompt = page.locator('.modal').filter({ has: page.locator('.modal-head h2', { hasText: 'Unsaved changes' }) });
