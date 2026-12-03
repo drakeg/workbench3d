@@ -802,5 +802,37 @@ const edited = await page.evaluate(() => {
 });
 check('Edit Cabinet rebuilds it in place as one undo step', Math.abs(edited.w - 30) < 1e-6 && edited.undo.startsWith('Edit Base cabinet 36') && edited.cabinets === 1, edited);
 
+// Shaker doors and a run: two base cabinets with matching uppers, one cut list.
+await page.evaluate(() => window.workbench.runCommand('cabinet.build'));
+await builder.waitFor();
+await builder.locator('[data-type=base]').click();
+await builder.locator('select[name=doors]').selectOption('1');
+await builder.locator('select[name=doorStyle]').selectOption('shaker');
+await builder.locator('input[name=stileWidth]').waitFor();
+await builder.locator('input[name=run]').fill('15, 24');
+await builder.locator('input[name=uppers]').check();
+await page.waitForTimeout(100);
+const runPreview = await builder.locator('.cb-summary').innerText();
+await page.screenshot({ path: `${out}/cabinet-run-builder.png` });
+await builder.locator('.modal-footer button.primary').click();
+await page.waitForFunction(() => window.workbench.doc.root.children.some((g) => g.attributes?.cabinetRun));
+const runInfo = await page.evaluate(() => {
+  const run = window.workbench.doc.root.children.find((g) => g.attributes?.cabinetRun);
+  return { cabinets: run.children.map((c) => c.name) };
+});
+check('a run builds two base cabinets with matching shaker wall cabinets',
+  runInfo.cabinets.length === 4 && runInfo.cabinets.filter((n) => n.startsWith('Wall cabinet')).length === 2 && runPreview.includes('side by side'), { runInfo, runPreview });
+await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
+await page.waitForSelector('.cutlist-view .cutlist tbody tr');
+const runRows = await page.$$eval('.cutlist-view .cutlist tbody tr', (r) => r.map((x) => [...x.children].map((c) => c.textContent)));
+check('the run\'s cut list has stiles, rails and panels in poplar and plywood',
+  runRows.some((r) => r[1] === 'Stile' && r[2] === 'Poplar') && runRows.some((r) => r[1] === 'Rail') && runRows.some((r) => r[1] === 'Panel' && r[3] === '1/4"'), runRows);
+await page.click('[role=tab][data-tab=layout]');
+await page.screenshot({ path: `${out}/cabinet-run-layout.png` });
+await page.keyboard.press('Escape');
+await page.evaluate(() => window.workbench.vp.zoomExtents?.(window.workbench.modelBounds()));
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${out}/cabinet-run-model.png` });
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

@@ -30,6 +30,19 @@ public struct CabinetRecipe: Codable, Equatable, Sendable {
     public var reveal: Double
     public var material: String
     public var backMaterial: String
+    /// "slab" (one sheet) or "shaker" (stiles and rails around a panel). Optional, as on the web.
+    public var doorStyle: String?
+    public var stileWidth: Double?
+    public var railWidth: Double?
+    public var panelThickness: Double?
+    public var grooveDepth: Double?
+    public var frameMaterial: String?
+
+    public var isShaker: Bool { doorStyle == "shaker" }
+    /// Shaker sizes with the web app's defaults filled in.
+    public var shaker: (stile: Double, rail: Double, panel: Double, groove: Double, wood: String) {
+        (stileWidth ?? 2.25, railWidth ?? 2.25, panelThickness ?? 0.25, grooveDepth ?? 0.375, frameMaterial ?? "Poplar")
+    }
 
     public static func defaults(_ k: Kind) -> CabinetRecipe {
         switch k {
@@ -52,6 +65,12 @@ public struct CabinetRecipe: Codable, Equatable, Sendable {
         r.backThickness = backThickness
         r.material = material
         r.backMaterial = backMaterial
+        r.doorStyle = doorStyle
+        r.stileWidth = stileWidth
+        r.railWidth = railWidth
+        r.panelThickness = panelThickness
+        r.grooveDepth = grooveDepth
+        r.frameMaterial = frameMaterial
         return r
     }
 
@@ -68,6 +87,24 @@ public struct CabinetPart: Sendable {
     public var size: V3
     public var material: String
     public var stock: String
+    /// An assembly (a shaker door): its pieces inside the part.
+    public var pieces: [CabinetPiece]? = nil
+}
+
+/// One piece of an assembly: a union of boxes (position, size) at cutting size.
+public struct CabinetPiece: Sendable {
+    public var name: String
+    public var boxes: [(at: V3, size: V3)]
+    public var material: String
+    public var stock: String
+    public var bounds: V3 {
+        var lo = V3(repeating: .infinity), hi = V3(repeating: -.infinity)
+        for b in boxes {
+            lo = simd_min(lo, b.at)
+            hi = simd_max(hi, b.at + b.size)
+        }
+        return hi - lo
+    }
 }
 
 /// 0.75 -> 3/4", 1.5 -> 1 1/2", to the nearest 1/16".
@@ -106,6 +143,18 @@ public enum CabinetBuilder {
         if ![0, 1, 2].contains(r.doors) { out.append("Doors must be 0, 1 or 2.") }
         if r.reveal < 0 || r.reveal > 1 { out.append("Door gap must be between 0 and 1\".") }
         if r.doors > 0 && (r.width - 2 * r.reveal - Double(r.doors - 1) * r.reveal) / Double(r.doors) < 2 { out.append("The doors would be under 2\" wide.") }
+        if r.doors > 0 && r.isShaker {
+            let d = r.shaker
+            let dw = (r.width - r.reveal - Double(r.doors - 1) * r.reveal) / Double(r.doors)
+            let dh = r.height - (r.type == .wall ? 0 : r.toeKickHeight) - r.reveal
+            if d.stile <= 0 || d.rail <= 0 || d.panel <= 0 || d.groove <= 0 { out.append("Stile, rail, panel and groove sizes must be more than 0.") }
+            else {
+                if dw < 2 * d.stile + 1 { out.append("Shaker doors need to be at least \(fraction(2 * d.stile + 1)) wide for these stiles.") }
+                if dh < 2 * d.rail + 1 { out.append("Shaker doors need to be at least \(fraction(2 * d.rail + 1)) tall for these rails.") }
+                if d.groove >= min(d.stile, d.rail) / 2 { out.append("The groove is too deep for the stiles and rails.") }
+                if d.panel >= r.thickness { out.append("The panel must be thinner than the door frame.") }
+            }
+        }
         return out
     }
 
@@ -152,9 +201,45 @@ public enum CabinetBuilder {
             for i in 0..<r.doors {
                 add(r.doors == 1 ? "Door" : i == 0 ? "Left door" : "Right door", "Door",
                     V3(g / 2 + Double(i) * (dw + g), -t, z0 + g / 2), V3(dw, t, hc - g))
+                if r.isShaker { p[p.count - 1].pieces = shakerPieces(r, w: dw, t: t, h: hc - g) }
             }
         }
         return p
+    }
+
+    /// A shaker door w × t × h, at cutting sizes (port of shakerPieces in src/core/cabinetBuilder.ts).
+    public static func shakerPieces(_ r: CabinetRecipe, w: Double, t: Double, h: Double) -> [CabinetPiece] {
+        let d = r.shaker
+        let s = d.stile, rw = d.rail, gd = d.groove, pt = d.panel, clearance = 1.0 / 16
+        let y0 = (t - pt) / 2
+        let frame = "\(fraction(t)) \(d.wood.lowercased())"
+        let panelStock = "\(fraction(pt)) \(r.material.lowercased())"
+        func rail(_ z: Double, _ tongueZ: Double) -> CabinetPiece {
+            CabinetPiece(name: "Rail", boxes: [(V3(s, 0, z), V3(w - 2 * s, t, rw)),
+                                               (V3(s - gd, y0, tongueZ), V3(gd, pt, rw - gd)),
+                                               (V3(w - s, y0, tongueZ), V3(gd, pt, rw - gd))], material: d.wood, stock: frame)
+        }
+        return [
+            CabinetPiece(name: "Stile", boxes: [(V3(0, 0, 0), V3(s, t, h))], material: d.wood, stock: frame),
+            CabinetPiece(name: "Stile", boxes: [(V3(w - s, 0, 0), V3(s, t, h))], material: d.wood, stock: frame),
+            rail(0, 0),
+            rail(h - rw, h - rw + gd),
+            CabinetPiece(name: "Panel", boxes: [(V3(s - gd + clearance / 2, y0, rw - gd + clearance / 2),
+                                                 V3(w - 2 * s + 2 * gd - clearance, pt, h - 2 * rw + 2 * gd - clearance))],
+                         material: r.material, stock: panelStock),
+        ]
+    }
+
+    /// Several boxes in one mesh, kept as separate solids.
+    private static func boxes(_ list: [(at: V3, size: V3)]) -> Mesh {
+        let out = Mesh()
+        for b in list {
+            let one = box(b.size)
+            var ids: [Int: Int] = [:]
+            for (id, p) in one.verts { ids[id] = out.newVertex(p + b.at) }
+            for f in one.faces.values { out.addFace(f.outer.map { ids[$0]! }, holes: f.holes.map { $0.map { ids[$0]! } }) }
+        }
+        return out
     }
 
     private static func box(_ s: V3) -> Mesh {
@@ -176,6 +261,28 @@ public enum CabinetBuilder {
             if let comp = part.component, let first = firsts[comp] {
                 g.mesh = first.mesh.copy()
                 g.componentId = first.componentId
+                for c in first.children {
+                    let copy = doc.newGroup(c.name)
+                    copy.mesh = c.mesh.copy()
+                    copy.matrix = c.matrix
+                    copy.attributes = c.attributes
+                    g.add(copy)
+                }
+            } else if let pieces = part.pieces {
+                for piece in pieces {
+                    let c = doc.newGroup(piece.name)
+                    c.mesh = boxes(piece.boxes)
+                    for id in Array(c.mesh.faces.keys) { c.mesh.faces[id]?.color = piece.name == "Panel" ? "#c9ad7c" : "#d9bd8c" }
+                    c.attributes = ["material": .string(piece.material), "stock": .string(piece.stock)]
+                    g.add(c)
+                }
+                if let comp = part.component {
+                    let def = ComponentDef(id: doc.nextItemId, name: comp)
+                    doc.nextItemId += 1
+                    doc.components.append(def)
+                    g.componentId = def.id
+                    firsts[comp] = g
+                }
             } else {
                 g.mesh = box(part.size)
                 for id in Array(g.mesh.faces.keys) { g.mesh.faces[id]?.color = part.name == "Back" ? "#c9ad7c" : "#d9bd8c" }
@@ -188,7 +295,7 @@ public enum CabinetBuilder {
                 }
             }
             g.matrix = .translation(part.at)
-            g.attributes = ["material": .string(part.material), "stock": .string(part.stock)]
+            if part.pieces == nil { g.attributes = ["material": .string(part.material), "stock": .string(part.stock)] }
             cabinet.add(g)
         }
         if let data = try? JSONEncoder().encode(r), let v = try? JSONDecoder().decode(JSONValue.self, from: data) {
@@ -208,6 +315,43 @@ public enum CabinetBuilder {
         (parent ?? doc.root).add(cab)
         try build(into: cab, doc: doc, recipe: r)
         return cab
+    }
+
+    /// A run of cabinets side by side, optionally with matching wall cabinets above (backs flush,
+    /// bottoms at `wallBottom`). Port of insertRun in src/core/cabinetBuilder.ts.
+    @discardableResult
+    public static func insertRun(_ base: CabinetRecipe, widths: [Double], wall: CabinetRecipe? = nil, wallBottom: Double = 54,
+                                 into doc: WBDocument, parent: Group? = nil, at origin: V3 = .zero) throws -> Group {
+        guard !widths.isEmpty else { throw NSError(domain: "Workbench3D", code: 1, userInfo: [NSLocalizedDescriptionKey: "Give at least one cabinet width."]) }
+        var problems: [String] = []
+        for w in widths {
+            var b = base
+            b.width = w
+            problems += validate(b).map { "\(fraction(w)) \(base.type.title.lowercased()): \($0)" }
+            if var u = wall {
+                u.type = .wall
+                u.width = w
+                problems += validate(u).map { "\(fraction(w)) wall cabinet: \($0)" }
+            }
+        }
+        if !problems.isEmpty { throw NSError(domain: "Workbench3D", code: 1, userInfo: [NSLocalizedDescriptionKey: problems.joined(separator: " ")]) }
+        let run = doc.newGroup("Cabinet run " + widths.map { fraction($0).replacingOccurrences(of: "\"", with: "") }.joined(separator: " + "))
+        run.matrix = .translation(origin)
+        (parent ?? doc.root).add(run)
+        var x = 0.0
+        for w in widths {
+            var b = base
+            b.width = w
+            try insert(b, into: doc, parent: run, at: V3(x, 0, 0))
+            if var u = wall {
+                u.type = .wall
+                u.width = w
+                try insert(u, into: doc, parent: run, at: V3(x, base.depth - u.depth, wallBottom))
+            }
+            x += w
+        }
+        run.attributes["cabinetRun"] = .object(["widths": .array(widths.map { .number($0) }), "uppers": .bool(wall != nil)])
+        return run
     }
 
     /// The recipe a cabinet group was built from (by either app), if it was.

@@ -129,3 +129,103 @@ describe('Cabinet Builder in a model', () => {
     expect(rowsOf(again)).toEqual(rowsOf(doc));
   });
 });
+
+describe('Shaker doors', () => {
+  const shakerBase: CabinetRecipe = { ...CABINET_DEFAULTS.base, doorStyle: 'shaker' };
+
+  it('a shaker door is two stiles, two rails and a floating panel at cutting size', async () => {
+    const { shakerPieces } = await import('../src/core/cabinetBuilder');
+    const w = 23.875;
+    const h = 30.375;
+    const pieces = shakerPieces(shakerBase, w, 0.75, h);
+    expect(pieces.map((p) => p.name)).toEqual(['Stile', 'Stile', 'Rail', 'Rail', 'Panel']);
+    const size = (p: (typeof pieces)[number]) => {
+      const b = new Box3();
+      for (const x of p.boxes) b.union(new Box3(new Vector3(...x.at), new Vector3(x.at[0] + x.size[0], x.at[1] + x.size[1], x.at[2] + x.size[2])));
+      return b.getSize(new Vector3()).toArray();
+    };
+    expect(size(pieces[0])).toEqual([2.25, 0.75, h]);
+    // rail length includes a 3/8" tongue at each end
+    expect(size(pieces[2])[0]).toBeCloseTo(w - 2 * 2.25 + 2 * 0.375);
+    // panel: opening plus both grooves, less 1/16" clearance, 1/4" thick
+    const panel = size(pieces[4]);
+    expect(panel[0]).toBeCloseTo(w - 4.5 + 0.75 - 1 / 16);
+    expect(panel[1]).toBeCloseTo(0.25);
+    expect(panel[2]).toBeCloseTo(h - 4.5 + 0.75 - 1 / 16);
+    expect(pieces[0].stock).toBe('3/4" poplar');
+    expect(pieces[4].stock).toBe('1/4" plywood');
+  });
+
+  it('the cut list lists stiles, rails and panels instead of slab doors', () => {
+    const doc = new WorkbenchDocument();
+    const r: CabinetRecipe = { ...shakerBase, doors: 2, width: 30 };
+    const cab = doc.transact('Cabinet', () => insertCabinet(doc, r));
+    const rows = rowsOf(doc);
+    expect(rows.some((x) => x.name === 'Door')).toBe(false);
+    expect(rows.find((x) => x.name === 'Stile')!.qty).toBe(4);
+    expect(rows.find((x) => x.name === 'Rail')!.qty).toBe(4);
+    expect(rows.find((x) => x.name === 'Panel')!.qty).toBe(2);
+    expect(rows.find((x) => x.name === 'Stile')!.material).toBe('Poplar');
+    // both doors are copies of one component
+    const doors = cab.children.filter((g) => g.name.endsWith('door'));
+    expect(doors[0].componentId).toBe(doors[1].componentId);
+    expect(doors[1].children).toHaveLength(5);
+    // the frame is flush with the slab door it replaces
+    const b = new Box3();
+    for (const c of doors[0].children) b.union(c.worldBounds());
+    expect(b.getSize(new Vector3()).x).toBeCloseTo((30 - 0.25) / 2, 6);
+  });
+
+  it('refuses stiles too wide for the door', () => {
+    expect(validateCabinet({ ...shakerBase, width: 5, doors: 1 }).join(' ')).toMatch(/at least/);
+    expect(validateCabinet({ ...shakerBase, panelThickness: 0.75 }).join(' ')).toMatch(/thinner/);
+  });
+
+  it('a shaker cabinet survives save and reopen', () => {
+    const doc = new WorkbenchDocument();
+    doc.transact('Cabinet', () => insertCabinet(doc, shakerBase));
+    const again = new WorkbenchDocument();
+    again.load(doc.serialize());
+    const round = (rows: ReturnType<typeof rowsOf>) => rows.map((r) => ({ ...r, t: +r.t.toFixed(6), w: +r.w.toFixed(6), l: +r.l.toFixed(6) }));
+    expect(round(rowsOf(again))).toEqual(round(rowsOf(doc)));
+    expect(recipeOf(again.root.children[0])!.doorStyle).toBe('shaker');
+  });
+});
+
+describe('Cabinet runs', () => {
+  it('builds a kitchen wall: base cabinets side by side with matching uppers', async () => {
+    const { insertRun } = await import('../src/core/cabinetBuilder');
+    const doc = new WorkbenchDocument();
+    const run = doc.transact('Run', () => insertRun(doc, CABINET_DEFAULTS.base, [15, 24, 36], { wall: CABINET_DEFAULTS.wall }));
+    expect(run.children).toHaveLength(6);
+    const bases = run.children.filter((g) => recipeOf(g)!.type === 'base');
+    const walls = run.children.filter((g) => recipeOf(g)!.type === 'wall');
+    expect(bases.map((g) => recipeOf(g)!.width)).toEqual([15, 24, 36]);
+    expect(walls.map((g) => recipeOf(g)!.width)).toEqual([15, 24, 36]);
+    const b = run.worldBounds();
+    expect(b.max.x - b.min.x).toBeCloseTo(75);
+    // uppers 54" up, backs flush with the base cabinets
+    expect(walls[0].worldBounds().min.z).toBeCloseTo(54);
+    expect(walls[0].worldBounds().max.y).toBeCloseTo(24);
+    // one cut list for the wall: sides of every 30.5" base and 30" wall cabinet together
+    const rows = rowsOf(doc);
+    expect(rows.filter((r) => r.name === 'Side').reduce((n, r) => n + r.qty, 0)).toBe(12);
+    // each cabinet can still be edited on its own
+    doc.transact('Edit', () => buildCabinetInto(doc, bases[0], { ...recipeOf(bases[0])!, width: 18 }));
+    expect(recipeOf(bases[0])!.width).toBe(18);
+  });
+
+  it('refuses a run with an impossible cabinet, naming it', async () => {
+    const { insertRun } = await import('../src/core/cabinetBuilder');
+    const doc = new WorkbenchDocument();
+    expect(() => doc.transact('Run', () => insertRun(doc, CABINET_DEFAULTS.base, [24, 2]))).toThrow(/2" base cabinet: Width/);
+  });
+
+  it('reads widths in any unit', async () => {
+    const { parseWidths } = await import('../src/core/cabinetBuilder');
+    const { parseLength } = await import('../src/core/units');
+    const u = { system: 'imperial', fraction: 16 } as never;
+    expect(parseWidths('15, 24, 3\'', (s) => parseLength(s, u))).toEqual([15, 24, 36]);
+    expect(parseWidths('15, banana', (s) => parseLength(s, u))).toBeNull();
+  });
+});

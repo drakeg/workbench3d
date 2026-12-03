@@ -9,6 +9,9 @@ import {
   cabinetName,
   cabinetParts,
   insertCabinet,
+  insertRun,
+  parseWidths,
+  SHAKER,
   recipeOf,
   validateCabinet,
 } from '../src/core/cabinetBuilder';
@@ -26,14 +29,16 @@ function selectedCabinet(api: WorkbenchAPI): Group | null {
  * The Cabinet Builder dialog. Resolves with the recipe, or null if cancelled.
  * Fields take any unit (34 1/2", 876mm); the parts list and problems update as you type.
  */
-async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boolean): Promise<CabinetRecipe | null> {
+async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boolean): Promise<{ recipe: CabinetRecipe; run: number[] | null; uppers: boolean } | null> {
   const f = api.units.format;
   let r: CabinetRecipe = { ...start };
+  let runText = '';
+  let uppers = false;
   const form = document.createElement('form');
   form.className = 'cabinet-builder';
   form.addEventListener('submit', (e) => e.preventDefault());
   const len = (name: keyof CabinetRecipe, label: string, hint = '') =>
-    `<label>${label} <input name="${name}" type="text" inputmode="decimal" size="8" value="${esc(f(r[name] as number))}" ${hint ? `title="${esc(hint)}"` : ''}></label>`;
+    `<label>${label} <input name="${name}" type="text" inputmode="decimal" size="8" value="${esc(f((r[name] as number | undefined) ?? (SHAKER as Record<string, number | string>)[name] as number))}" ${hint ? `title="${esc(hint)}"` : ''}></label>`;
   const render = () => {
     form.innerHTML = `
       <div class="cb-type segmented" role="radiogroup" aria-label="Cabinet type">
@@ -55,26 +60,71 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
         ${r.type === 'wall' ? '' : `${len('toeKickHeight', 'Toe kick height')} ${len('toeKickDepth', 'set back')}`}
         ${r.type === 'base' ? `<label class="check"><input name="stretchers" type="checkbox" ${r.stretchers ? 'checked' : ''}> Stretchers instead of a top (for a countertop)</label>` : ''}
       </fieldset>
+      ${
+        r.doors
+          ? `<fieldset><legend>Door style</legend>
+        <label>Style <select name="doorStyle"><option value="slab" ${(r.doorStyle ?? 'slab') === 'slab' ? 'selected' : ''}>Slab</option><option value="shaker" ${r.doorStyle === 'shaker' ? 'selected' : ''}>Shaker (frame and panel)</option></select></label>
+        ${
+          r.doorStyle === 'shaker'
+            ? `${len('stileWidth', 'Stiles')} ${len('railWidth', 'Rails')} ${len('panelThickness', 'Panel')} ${len('grooveDepth', 'Groove depth')}
+               <label>Frame wood <input name="frameMaterial" type="text" size="9" value="${esc(r.frameMaterial ?? SHAKER.frameMaterial)}"></label>`
+            : ''
+        }
+      </fieldset>`
+          : ''
+      }
+      ${
+        editing
+          ? ''
+          : `<fieldset><legend>Run (optional)</legend>
+        <label>Widths <input name="run" type="text" size="18" placeholder="15, 24, 36" value="${esc(runText)}" title="Build several cabinets side by side, one per width"></label>
+        ${r.type === 'base' ? `<label class="check"><input name="uppers" type="checkbox" ${uppers ? 'checked' : ''}> Matching wall cabinets above</label>` : ''}
+      </fieldset>`
+      }
       <div class="cb-summary" aria-live="polite"></div>`;
     summary();
   };
+  const runWidths = () => (runText.trim() ? parseWidths(runText, api.units.parse) : null);
   const summary = () => {
     const el = form.querySelector<HTMLElement>('.cb-summary')!;
-    const problems = validateCabinet(r);
+    const widths = runWidths();
+    const problems = runText.trim() && !widths ? ['Run widths must be lengths separated by commas, like 15, 24, 36.'] : validateCabinet(r);
+    if (widths && !problems.length) {
+      const all = widths.flatMap((w) => validateCabinet({ ...r, width: w }).map((p) => `${f(w)}: ${p}`));
+      if (all.length) problems.push(...all);
+    }
     if (problems.length) {
       el.innerHTML = `<p class="error">${problems.map(esc).join('<br>')}</p>`;
       return;
     }
+    // with a run, preview the first cabinet in it
+    const shown = widths && widths.length ? { ...r, width: widths[0] } : r;
     const counts = new Map<string, { n: number; size: string; stock: string }>();
-    for (const p of cabinetParts(r)) {
-      const name = p.component ?? p.name;
-      const [t, w, l] = [...p.size].sort((a, b) => a - b);
-      const k = `${name}|${p.stock}`;
+    const count = (name: string, size: number[], stock: string) => {
+      const [t, w, l] = [...size].sort((a, b) => a - b);
+      const k = `${name}|${stock}|${f(l)}|${f(w)}`;
       const c = counts.get(k);
       if (c) c.n++;
-      else counts.set(k, { n: 1, size: `${f(l)} × ${f(w)} × ${f(t)}`, stock: p.stock });
+      else counts.set(k, { n: 1, size: `${f(l)} × ${f(w)} × ${f(t)}`, stock });
+    };
+    for (const p of cabinetParts(shown)) {
+      if (p.pieces) {
+        // a shaker door: list its stiles, rails and panel at cutting size
+        for (const piece of p.pieces) {
+          const lo = [Infinity, Infinity, Infinity];
+          const hi = [-Infinity, -Infinity, -Infinity];
+          for (const b of piece.boxes) for (let i = 0; i < 3; i++) {
+            lo[i] = Math.min(lo[i], b.at[i]);
+            hi[i] = Math.max(hi[i], b.at[i] + b.size[i]);
+          }
+          count(piece.name, hi.map((v, i) => v - lo[i]), piece.stock);
+        }
+      } else count(p.component ?? p.name, p.size, p.stock);
     }
-    el.innerHTML = `<p class="muted">${esc(cabinetName(r))}: ${[...counts.values()].reduce((n, c) => n + c.n, 0)} parts</p>
+    const head = widths
+      ? `${widths.length} ${CABINET_TYPE_NAMES[r.type].toLowerCase()}s side by side (${widths.map(f).join(' + ')} = ${f(widths.reduce((a, b) => a + b, 0))})${uppers && r.type === 'base' ? ', with matching wall cabinets' : ''}. Parts of the first, ${f(widths[0])} wide:`
+      : `${esc(cabinetName(r))}: ${[...counts.values()].reduce((n, c) => n + c.n, 0)} parts`;
+    el.innerHTML = `<p class="muted">${head}</p>
       <table class="cutlist compact"><tbody>${[...counts.entries()]
         .map(([k, c]) => `<tr><td>${c.n}</td><td>${esc(k.split('|')[0])}</td><td>${esc(c.size)}</td><td class="muted">${esc(c.stock)}</td></tr>`)
         .join('')}</tbody></table>`;
@@ -92,9 +142,20 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     const name = t.name as keyof CabinetRecipe;
     if (!name) return;
-    if (name === 'material') r = { ...r, material: t.value.trim() || 'Plywood', backMaterial: t.value.trim() || 'Plywood' };
+    if ((t.name as string) === 'run') runText = t.value;
+    else if ((t.name as string) === 'uppers') uppers = (t as HTMLInputElement).checked;
+    else if (name === 'doorStyle') {
+      r = { ...r, doorStyle: t.value as 'slab' | 'shaker' };
+      render();
+      return;
+    } else if (name === 'frameMaterial') r = { ...r, frameMaterial: t.value.trim() || SHAKER.frameMaterial };
+    else if (name === 'material') r = { ...r, material: t.value.trim() || 'Plywood', backMaterial: t.value.trim() || 'Plywood' };
     else if (name === 'shelves') r = { ...r, shelves: Number(t.value) };
-    else if (name === 'doors') r = { ...r, doors: Number(t.value) as 0 | 1 | 2 };
+    else if (name === 'doors') {
+      r = { ...r, doors: Number(t.value) as 0 | 1 | 2 };
+      render();
+      return;
+    }
     else if (name === 'stretchers') r = { ...r, stretchers: (t as HTMLInputElement).checked };
     else {
       const v = api.units.parse(t.value);
@@ -108,8 +169,13 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
   for (;;) {
     const choice = await api.ui.dialog(editing ? 'Edit Cabinet' : 'Cabinet Builder', form, ['Cancel', editing ? 'Rebuild Cabinet' : 'Build Cabinet'], { wide: true });
     if (choice !== 'Build Cabinet' && choice !== 'Rebuild Cabinet') return null;
-    const problems = validateCabinet(r);
-    if (!problems.length) return r;
+    const widths = runWidths();
+    if (runText.trim() && !widths) {
+      api.ui.toast('Run widths must be lengths separated by commas, like 15, 24, 36.', 'error');
+      continue;
+    }
+    const problems = [...validateCabinet(r), ...(widths ?? []).flatMap((w) => validateCabinet({ ...r, width: w }))];
+    if (!problems.length) return { recipe: r, run: widths && widths.length ? widths : null, uppers: uppers && r.type === 'base' };
     api.ui.toast(problems[0], 'error');
   }
 }
@@ -130,13 +196,24 @@ const cabinetBuilder: AddOn = {
       return { ...CABINET_DEFAULTS.base };
     };
     const build = async () => {
-      const r = await askRecipe(api, last(), false);
-      if (!r) return;
+      const ans = await askRecipe(api, last(), false);
+      if (!ans) return;
+      const r = ans.recipe;
       api.storage.set('last', JSON.stringify(r));
       const bounds = api.doc.bounds();
       // next to whatever is already there, like a row of cabinets
-      const origin: [number, number, number] = bounds.isEmpty() ? [0, 0, r.type === 'wall' ? 54 : 0] : [bounds.max.x, Math.max(0, bounds.min.y), r.type === 'wall' ? 54 : 0];
-      const cab = api.transact(`Build ${cabinetName(r)}`, () => insertCabinet(api.doc, r, api.context(), origin));
+      const at = (z: number): [number, number, number] => (bounds.isEmpty() ? [0, 0, z] : [bounds.max.x, Math.max(0, bounds.min.y), z]);
+      if (ans.run) {
+        const widths = ans.run;
+        const run = api.transact(`Build cabinet run`, () =>
+          insertRun(api.doc, r, widths, { wall: ans.uppers ? { ...CABINET_DEFAULTS.wall, thickness: r.thickness, backThickness: r.backThickness, material: r.material, backMaterial: r.backMaterial, doorStyle: r.doorStyle, frameMaterial: r.frameMaterial } : undefined, parent: api.context(), origin: at(r.type === 'wall' ? 54 : 0) }),
+        );
+        api.setSelection({ groups: [run.id] });
+        api.zoomExtents();
+        api.ui.toast(`${run.children.length} cabinets built. Open Cut List for one cutting plan for the whole run.`);
+        return;
+      }
+      const cab = api.transact(`Build ${cabinetName(r)}`, () => insertCabinet(api.doc, r, api.context(), at(r.type === 'wall' ? 54 : 0)));
       api.setSelection({ groups: [cab.id] });
       api.zoomExtents();
       api.ui.toast(`${cabinetName(r)} built: ${cab.children.length} parts. Open Cut List to lay them out on sheets.`);
@@ -147,8 +224,9 @@ const cabinetBuilder: AddOn = {
         api.ui.toast('Select a cabinet made with the Cabinet Builder first.', 'error');
         return;
       }
-      const r = await askRecipe(api, recipeOf(cab)!, true);
-      if (!r) return;
+      const ans = await askRecipe(api, recipeOf(cab)!, true);
+      if (!ans) return;
+      const r = ans.recipe;
       const id = cab.id;
       api.transact(`Edit ${cab.name}`, () => {
         const g = api.doc.findGroup(id)!;
