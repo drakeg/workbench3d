@@ -14,6 +14,8 @@ interface Row {
   w: number;
   l: number;
   qty: number;
+  /** Inches of edge banding per piece. */
+  band: number;
 }
 
 /** Parts of one material and thickness, cut from the same kind of stock. */
@@ -51,6 +53,8 @@ function parts(root: Group): Group[] {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const key64 = (n: number) => Math.round(n * 64);
+/** Edge banding for every part, in feet (pieces × banded inches). */
+export const totalBandFeet = (rows: readonly { band?: number; qty: number }[]) => rows.reduce((a, r) => a + (r.band ?? 0) * r.qty, 0) / 12;
 
 export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
   const rows: Row[] = [];
@@ -61,9 +65,10 @@ export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
     const stock = String(g.attributes.stock ?? '');
     // component copies are listed under the component's name, so twins land on one line
     const name = api.doc.partName(g);
-    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l));
+    const band = Number(g.attributes.edgeBand) || 0;
+    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band));
     if (existing) existing.qty++;
-    else rows.push({ name, material, stock, t, w, l, qty: 1 });
+    else rows.push({ name, material, stock, t, w, l, qty: 1, band });
   }
   rows.sort((a, b) => a.material.localeCompare(b.material) || b.t - a.t || b.l - a.l);
   return rows;
@@ -184,12 +189,13 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
   });
   const cols = [
     { h: 'Qty', w: 34 },
-    { h: 'Part', w: 230 },
+    { h: 'Part', w: 200 },
     { h: 'Material', w: 150 },
     { h: 'T', w: 70 },
     { h: 'W', w: 80 },
     { h: 'L', w: 80 },
     { h: 'Bd ft', w: 60 },
+    { h: 'Band', w: 60 },
   ];
   let y = M + 50;
   const row = (cells: string[], bold = false) => {
@@ -210,11 +216,16 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
       pdf.page(PW, PH);
       y = M + 10;
     }
-    row([String(r.qty), r.name, r.material, fmt(r.t), fmt(r.w), fmt(r.l), ((r.t * r.w * r.l * r.qty) / 144).toFixed(2)]);
+    row([String(r.qty), r.name, r.material, fmt(r.t), fmt(r.w), fmt(r.l), ((r.t * r.w * r.l * r.qty) / 144).toFixed(2), r.band ? fmt(r.band) : '']);
   }
   y += 10;
   pdf.text('Stock to buy', M, y, { size: 12, bold: true });
   y += 16;
+  const bandFt = totalBandFeet(rows);
+  if (bandFt > 0) {
+    pdf.text(`Edge banding: ${bandFt.toFixed(1)} ft`, M, y, { size: 10 });
+    y += 14;
+  }
   groups.forEach((g, i) => {
     const lay = layouts[i];
     const n = lay.pieces.length;
@@ -336,11 +347,11 @@ const cutlist: AddOn = {
         </div>
         <section data-panel="parts">
           <table class="cutlist">
-            <thead><tr><th>Qty</th><th>Part</th><th>Material</th><th>T</th><th>W</th><th>L</th><th>Bd ft</th></tr></thead>
+            <thead><tr><th>Qty</th><th>Part</th><th>Material</th><th>T</th><th>W</th><th>L</th><th>Bd ft</th><th>Band</th></tr></thead>
             <tbody>${rows
-              .map((r) => `<tr><td>${r.qty}</td><td>${esc(r.name)}</td><td>${esc(r.material)}</td><td>${f(r.t)}</td><td>${f(r.w)}</td><td>${f(r.l)}</td><td>${bf(r).toFixed(2)}</td></tr>`)
+              .map((r) => `<tr><td>${r.qty}</td><td>${esc(r.name)}</td><td>${esc(r.material)}</td><td>${f(r.t)}</td><td>${f(r.w)}</td><td>${f(r.l)}</td><td>${bf(r).toFixed(2)}</td><td>${r.band ? f(r.band) : ''}</td></tr>`)
               .join('')}</tbody>
-            <tfoot><tr><td colspan="6">Total board feet (all parts)</td><td>${totalBF.toFixed(2)}</td></tr></tfoot>
+            <tfoot><tr><td colspan="6">Total board feet (all parts)</td><td>${totalBF.toFixed(2)}</td><td>${totalBandFeet(rows) ? totalBandFeet(rows).toFixed(1) + ' ft' : ''}</td></tr></tfoot>
           </table>
           <p class="muted">Sizes are each part's own bounding box: thickness, then width, then length (the grain runs along the length).</p>
         </section>

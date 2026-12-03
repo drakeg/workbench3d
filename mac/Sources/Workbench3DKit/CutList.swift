@@ -130,7 +130,7 @@ public func boardWidth(for width: Double) -> Double {
 
 /// One line of the cut list: identical parts counted together.
 public struct CutRow: Identifiable, Sendable {
-    public var id: String { "\(name)|\(material)|\(k(t))|\(k(w))|\(k(l))" }
+    public var id: String { "\(name)|\(material)|\(k(t))|\(k(w))|\(k(l))|\(k(band))" }
     public var name: String
     public var material: String
     /// What it's cut from when an add-on made it ("2x4", "3/4\" plywood").
@@ -138,6 +138,8 @@ public struct CutRow: Identifiable, Sendable {
     /// Thickness ≤ width ≤ length; the grain runs along the length.
     public var t, w, l: Double
     public var qty: Int
+    /// Inches of edge banding per piece.
+    public var band: Double = 0
     public var boardFeet: Double { t * w * l * Double(qty) / 144 }
 }
 
@@ -168,6 +170,9 @@ public struct StockChoice: Codable, Equatable, Sendable {
 }
 
 public enum CutList {
+    /// Edge banding for every part, in feet.
+    public static func bandFeet(_ rows: [CutRow]) -> Double { rows.reduce(0) { $0 + $1.band * Double($1.qty) } / 12 }
+
     private static func text(_ v: JSONValue?) -> String {
         switch v {
         case .string(let s): s
@@ -185,7 +190,9 @@ public enum CutList {
             let material = text(g.attributes["material"]), stock = text(g.attributes["stock"])
             // component copies are listed under the component's name, so twins land on one line
             let name = g.componentId.flatMap { doc.component($0)?.name } ?? g.name
-            let row = CutRow(name: name, material: material, stock: stock, t: d[0], w: d[1], l: d[2], qty: 1)
+            var band = 0.0
+            if case .number(let b)? = g.attributes["edgeBand"] { band = b }
+            let row = CutRow(name: name, material: material, stock: stock, t: d[0], w: d[1], l: d[2], qty: 1, band: band)
             if let i = rows.firstIndex(where: { $0.id == row.id }) { rows[i].qty += 1 } else { rows.append(row) }
         }
         return rows.sorted { a, b in

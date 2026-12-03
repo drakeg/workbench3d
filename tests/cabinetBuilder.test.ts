@@ -229,3 +229,28 @@ describe('Cabinet runs', () => {
     expect(parseWidths('15, banana', (s) => parseLength(s, u))).toBeNull();
   });
 });
+
+describe('edge banding', () => {
+  it('bands exposed front edges and all four edges of slab doors', () => {
+    const r: CabinetRecipe = { ...CABINET_DEFAULTS.base, doors: 1, shelves: 1, stretchers: true };
+    const p = Object.fromEntries(cabinetParts(r).map((x) => [x.name, x]));
+    const hc = r.height - r.toeKickHeight;
+    expect(p['Left side'].edgeBand).toBeCloseTo(hc);
+    expect(p['Front stretcher'].edgeBand).toBeGreaterThan(0);
+    expect(p['Back stretcher'].edgeBand).toBeUndefined();
+    expect(p['Back'].edgeBand).toBeUndefined();
+    expect(p['Toe kick'].edgeBand).toBeUndefined();
+    const d = p['Door'];
+    expect(d.edgeBand).toBeCloseTo(2 * (d.size[0] + d.size[2]));
+    expect(cabinetParts({ ...r, doorStyle: 'shaker' }).find((x) => x.name === 'Door')!.edgeBand).toBeUndefined();
+  });
+
+  it('lists banding in the cut list and splits banded from unbanded twins', () => {
+    const doc = new WorkbenchDocument();
+    insertCabinet(doc, { ...CABINET_DEFAULTS.base, doors: 1, stretchers: true });
+    const rows = rowsOf(doc);
+    const stretchers = rows.filter((x) => x.name === 'Stretcher');
+    expect(stretchers.map((x) => x.band > 0).sort()).toEqual([false, true]);
+    expect(rows.find((x) => x.name === 'Side')!.qty).toBe(2);
+  });
+});

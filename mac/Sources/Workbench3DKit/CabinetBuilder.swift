@@ -89,6 +89,8 @@ public struct CabinetPart: Sendable {
     public var stock: String
     /// An assembly (a shaker door): its pieces inside the part.
     public var pieces: [CabinetPiece]? = nil
+    /// Inches of edge banding on exposed plywood edges (front edges; all four on slab doors).
+    public var edgeBand: Double? = nil
 }
 
 /// One piece of an assembly: a union of boxes (position, size) at cutting size.
@@ -167,17 +169,17 @@ public enum CabinetBuilder {
         let backStock = "\(fraction(bt)) \(r.backMaterial.lowercased())"
         let m = r.material
         var p: [CabinetPart] = []
-        func add(_ name: String, _ comp: String?, _ at: V3, _ size: V3, _ mat: String? = nil, _ stock: String? = nil) {
-            p.append(CabinetPart(name: name, component: comp, at: at, size: size, material: mat ?? m, stock: stock ?? sheet))
+        func add(_ name: String, _ comp: String?, _ at: V3, _ size: V3, _ mat: String? = nil, _ stock: String? = nil, band: Double? = nil) {
+            p.append(CabinetPart(name: name, component: comp, at: at, size: size, material: mat ?? m, stock: stock ?? sheet, edgeBand: band))
         }
-        add("Left side", "Side", V3(0, 0, z0), V3(t, r.depth, hc))
-        add("Right side", "Side", V3(r.width - t, 0, z0), V3(t, r.depth, hc))
-        add("Bottom", nil, V3(t, 0, z0), V3(inW, inD, t))
+        add("Left side", "Side", V3(0, 0, z0), V3(t, r.depth, hc), band: hc)
+        add("Right side", "Side", V3(r.width - t, 0, z0), V3(t, r.depth, hc), band: hc)
+        add("Bottom", nil, V3(t, 0, z0), V3(inW, inD, t), band: inW)
         if r.type == .base && r.stretchers {
-            add("Front stretcher", "Stretcher", V3(t, 0, z0 + hc - t), V3(inW, stretcher, t))
+            add("Front stretcher", "Stretcher", V3(t, 0, z0 + hc - t), V3(inW, stretcher, t), band: inW)
             add("Back stretcher", "Stretcher", V3(t, inD - stretcher, z0 + hc - t), V3(inW, stretcher, t))
         } else {
-            add("Top", nil, V3(t, 0, z0 + hc - t), V3(inW, inD, t))
+            add("Top", nil, V3(t, 0, z0 + hc - t), V3(inW, inD, t), band: inW)
         }
         add("Back", nil, V3(t, inD, z0), V3(inW, bt, hc), r.backMaterial, backStock)
         let opening = hc - 2 * t
@@ -185,7 +187,7 @@ public enum CabinetBuilder {
             for i in 1...r.shelves {
                 let z = z0 + t + opening * Double(i) / Double(r.shelves + 1) - t / 2
                 add(r.shelves == 1 ? "Shelf" : "Shelf \(i)", "Shelf", V3(t + shelfClearance, shelfSetback, z),
-                    V3(inW - 2 * shelfClearance, inD - shelfSetback, t))
+                    V3(inW - 2 * shelfClearance, inD - shelfSetback, t), band: inW - 2 * shelfClearance)
             }
         }
         if kick > 0 {
@@ -202,6 +204,7 @@ public enum CabinetBuilder {
                 add(r.doors == 1 ? "Door" : i == 0 ? "Left door" : "Right door", "Door",
                     V3(g / 2 + Double(i) * (dw + g), -t, z0 + g / 2), V3(dw, t, hc - g))
                 if r.isShaker { p[p.count - 1].pieces = shakerPieces(r, w: dw, t: t, h: hc - g) }
+                else { p[p.count - 1].edgeBand = 2 * (dw + hc - g) }
             }
         }
         return p
@@ -295,7 +298,10 @@ public enum CabinetBuilder {
                 }
             }
             g.matrix = .translation(part.at)
-            if part.pieces == nil { g.attributes = ["material": .string(part.material), "stock": .string(part.stock)] }
+            if part.pieces == nil {
+                g.attributes = ["material": .string(part.material), "stock": .string(part.stock)]
+                if let b = part.edgeBand { g.attributes["edgeBand"] = .number(b) }
+            }
             cabinet.add(g)
         }
         if let data = try? JSONEncoder().encode(r), let v = try? JSONDecoder().decode(JSONValue.self, from: data) {
