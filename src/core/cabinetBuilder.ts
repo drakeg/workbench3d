@@ -73,6 +73,8 @@ export interface CabinetPart {
   stock: string;
   /** An assembly (a shaker door): its pieces, positioned inside the part. Each piece is a union of boxes. */
   pieces?: CabinetPiece[];
+  /** Inches of edge banding on exposed plywood edges (front edges; all four on slab doors). */
+  edgeBand?: number;
 }
 
 export interface CabinetPiece {
@@ -149,16 +151,16 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
   const parts: CabinetPart[] = [];
 
   // sides run the full carcass height and depth
-  parts.push({ name: 'Left side', component: 'Side', at: [0, 0, z0], size: [t, r.depth, hc], material: m, stock: sheet });
-  parts.push({ name: 'Right side', component: 'Side', at: [r.width - t, 0, z0], size: [t, r.depth, hc], material: m, stock: sheet });
+  parts.push({ name: 'Left side', component: 'Side', at: [0, 0, z0], size: [t, r.depth, hc], material: m, stock: sheet, edgeBand: hc });
+  parts.push({ name: 'Right side', component: 'Side', at: [r.width - t, 0, z0], size: [t, r.depth, hc], material: m, stock: sheet, edgeBand: hc });
   // bottom and top sit between the sides, in front of the back
   const inD = r.depth - bt;
-  parts.push({ name: 'Bottom', at: [t, 0, z0], size: [inW, inD, t], material: m, stock: sheet });
+  parts.push({ name: 'Bottom', at: [t, 0, z0], size: [inW, inD, t], material: m, stock: sheet, edgeBand: inW });
   if (r.type === 'base' && r.stretchers) {
-    parts.push({ name: 'Front stretcher', component: 'Stretcher', at: [t, 0, z0 + hc - t], size: [inW, STRETCHER, t], material: m, stock: sheet });
+    parts.push({ name: 'Front stretcher', component: 'Stretcher', at: [t, 0, z0 + hc - t], size: [inW, STRETCHER, t], material: m, stock: sheet, edgeBand: inW });
     parts.push({ name: 'Back stretcher', component: 'Stretcher', at: [t, inD - STRETCHER, z0 + hc - t], size: [inW, STRETCHER, t], material: m, stock: sheet });
   } else {
-    parts.push({ name: 'Top', at: [t, 0, z0 + hc - t], size: [inW, inD, t], material: m, stock: sheet });
+    parts.push({ name: 'Top', at: [t, 0, z0 + hc - t], size: [inW, inD, t], material: m, stock: sheet, edgeBand: inW });
   }
   // the back is captured between the sides, full carcass height
   parts.push({ name: 'Back', at: [t, inD, z0], size: [inW, bt, hc], material: r.backMaterial, stock: backStock });
@@ -175,6 +177,7 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
       size: [inW - 2 * SHELF_CLEARANCE, inD - SHELF_SETBACK, t],
       material: m,
       stock: sheet,
+      edgeBand: inW - 2 * SHELF_CLEARANCE,
     });
   }
 
@@ -202,6 +205,7 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
         material: m,
         stock: sheet,
         pieces: style === 'shaker' ? shakerPieces(r, dw, t, dh) : undefined,
+        edgeBand: style === 'shaker' ? undefined : 2 * (dw + dh),
       });
     }
   }
@@ -313,7 +317,7 @@ export function buildCabinetInto(doc: WorkbenchDocument, cabinet: Group, r: Cabi
       for (const f of g.mesh.faces.values()) f.color = p.name === 'Back' ? BACK : WOOD;
     }
     g.matrix.makeTranslation(...p.at);
-    if (!p.pieces) g.attributes = { material: p.material, stock: p.stock };
+    if (!p.pieces) g.attributes = p.edgeBand ? { material: p.material, stock: p.stock, edgeBand: p.edgeBand } : { material: p.material, stock: p.stock };
     if (p.component) {
       if (first) g.componentId = first.componentId;
       else {

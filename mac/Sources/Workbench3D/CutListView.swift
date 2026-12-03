@@ -73,11 +73,15 @@ struct CutListView: View {
                 TableColumn("W") { Text(f($0.w)).monospacedDigit() }.width(90)
                 TableColumn("L") { Text(f($0.l)).monospacedDigit() }.width(90)
                 TableColumn("Bd ft") { Text(String(format: "%.2f", $0.boardFeet)).monospacedDigit() }.width(60)
+                TableColumn("Band") { Text($0.band > 0 ? f($0.band) : "").monospacedDigit() }.width(70)
             }
             HStack {
                 Text("Sizes are each part's own box: thickness, width, then length (the grain runs along the length).")
                     .foregroundStyle(.secondary)
                 Spacer()
+                if CutList.bandFeet(rows) > 0 {
+                    Text("Edge banding \(String(format: "%.1f", CutList.bandFeet(rows))) ft").monospacedDigit()
+                }
                 Text("Total \(String(format: "%.2f", rows.reduce(0) { $0 + $1.boardFeet })) bd ft")
                     .monospacedDigit()
             }
@@ -308,8 +312,8 @@ enum CuttingPlanPDF {
         text("Cut list: \(title)", M, M + 8, size: 16, bold: true)
         text("Kerf \(f(kerf))\(margin > 0 ? ", trim \(f(margin)) on every edge" : "")\(respectGrain ? ", grain along each part's length" : ", parts may turn")",
              M, M + 26, size: 9, color: .darkGray)
-        let cols: [(String, CGFloat, NSTextAlignment)] = [("Qty", 34, .right), ("Part", 230, .left), ("Material", 150, .left),
-                                                          ("T", 70, .right), ("W", 80, .right), ("L", 80, .right), ("Bd ft", 60, .right)]
+        let cols: [(String, CGFloat, NSTextAlignment)] = [("Qty", 34, .right), ("Part", 200, .left), ("Material", 150, .left),
+                                                          ("T", 70, .right), ("W", 80, .right), ("L", 80, .right), ("Bd ft", 60, .right), ("Band", 60, .right)]
         var y = M + 50
         func row(_ cells: [String], bold: Bool = false) {
             var x = M
@@ -330,11 +334,15 @@ enum CuttingPlanPDF {
                 begin()
                 y = M + 10
             }
-            row([String(r.qty), r.name, r.material, f(r.t), f(r.w), f(r.l), String(format: "%.2f", r.boardFeet)])
+            row([String(r.qty), r.name, r.material, f(r.t), f(r.w), f(r.l), String(format: "%.2f", r.boardFeet), r.band > 0 ? f(r.band) : ""])
         }
         y += 10
         text("Stock to buy", M, y, size: 12, bold: true)
         y += 16
+        if CutList.bandFeet(rows) > 0 {
+            text("Edge banding: \(String(format: "%.1f", CutList.bandFeet(rows))) ft", M, y, size: 10)
+            y += 14
+        }
         for (i, g) in groups.enumerated() {
             let lay = layouts[i]
             let n = lay.pieces.count

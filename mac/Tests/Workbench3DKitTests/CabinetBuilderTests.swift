@@ -123,4 +123,21 @@ import simd
         #expect(CutList.rows(doc).filter { $0.name == "Side" }.reduce(0) { $0 + $1.qty } == 12)
         #expect(throws: (any Error).self) { try CabinetBuilder.insertRun(.defaults(.base), widths: [24, 2], into: doc) }
     }
+
+    @Test func edgeBanding() throws {
+        var r = CabinetRecipe.defaults(.base)
+        r.doors = 1
+        r.stretchers = true
+        let parts = Dictionary(uniqueKeysWithValues: CabinetBuilder.parts(r).map { ($0.name, $0) })
+        #expect(abs((parts["Left side"]?.edgeBand ?? 0) - (r.height - r.toeKickHeight)) < 1e-9)
+        #expect(parts["Back stretcher"]?.edgeBand == nil)
+        #expect(parts["Back"]?.edgeBand == nil)
+        let d = try #require(parts["Door"])
+        #expect(abs((d.edgeBand ?? 0) - 2 * (d.size.x + d.size.z)) < 1e-9)
+        let doc = WBDocument()
+        _ = try CabinetBuilder.insert(r, into: doc)
+        let rows = CutList.rows(doc)
+        #expect(rows.filter { $0.name == "Stretcher" }.map { $0.band > 0 }.sorted { !$0 && $1 } == [false, true])
+        #expect(CutList.bandFeet(rows) > 0)
+    }
 }
