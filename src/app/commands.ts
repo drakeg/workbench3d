@@ -271,7 +271,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       separatorBefore: true,
       run: () => {
         const ctx = app.context;
-        app.setSelection({ faces: ctx.mesh.faces.keys(), edges: ctx.mesh.allEdges().keys(), groups: ctx.children.filter((c) => !c.hidden).map((c) => c.id) });
+        app.setSelection({ faces: ctx.mesh.faces.keys(), edges: ctx.mesh.allEdges().keys(), groups: ctx.children.filter((c) => app.doc.isGroupShown(c)).map((c) => c.id) });
       },
     },
     { id: 'edit.selectNone', label: 'Select None', menu: 'Edit', shortcut: 'Mod+Shift+A', run: () => app.clearSelection() },
@@ -300,7 +300,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
           for (const g of groups) g.parent?.remove(g);
           app.doc.guides = app.doc.guides.filter((x) => !items.has(x.id));
           app.doc.dimensions = app.doc.dimensions.filter((x) => !items.has(x.id));
-          app.doc.sections = app.doc.sections.filter((x) => !items.has(x.id));
+          app.doc.deleteSections(items);
           app.doc.purgeComponents();
         });
         app.clearSelection();
