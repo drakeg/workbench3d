@@ -538,6 +538,25 @@ export class WorkbenchDocument {
     return this.tags.find((t) => t.name === tag)?.visible ?? true;
   }
 
+  /** True when neither the group nor any ancestor is hidden directly or by a hidden tag. */
+  isGroupShown(g: Group): boolean {
+    for (let p: Group | null = g; p; p = p.parent) if (p.hidden || !this.isTagVisible(p.tag)) return false;
+    return true;
+  }
+
+  /** Remove a tag: its parts become untagged and scenes stop referring to it. Call inside a transaction. */
+  deleteTag(name: string): void {
+    this.tags = this.tags.filter((t) => t.name !== name);
+    for (const g of this.root.walk()) if (g.tag === name) g.tag = '';
+    for (const s of this.scenes) s.hiddenTags = s.hiddenTags.filter((t) => t !== name);
+  }
+
+  /** Remove section planes; scenes that showed one of them fall back to no active section. Call inside a transaction. */
+  deleteSections(ids: ReadonlySet<number>): void {
+    this.sections = this.sections.filter((s) => !ids.has(s.id));
+    for (const s of this.scenes) if (s.activeSection != null && ids.has(s.activeSection)) s.activeSection = null;
+  }
+
   /** World bounds of the whole model. */
   bounds(): Box3 {
     return this.root.worldBounds();

@@ -159,7 +159,11 @@ export class App {
     const edges = ctx.mesh.allEdges();
     for (const id of [...this.selection.faces]) if (!ctx.mesh.faces.has(id)) this.selection.faces.delete(id);
     for (const k of [...this.selection.edges]) if (!edges.has(k)) this.selection.edges.delete(k);
-    for (const id of [...this.selection.groups]) if (!ctx.children.some((c) => c.id === id)) this.selection.groups.delete(id);
+    // a group hidden directly, by its tag or by a scene switch can't stay selected, or edits would hit invisible parts
+    for (const id of [...this.selection.groups]) {
+      const g = ctx.children.find((c) => c.id === id);
+      if (!g || !this.doc.isGroupShown(g)) this.selection.groups.delete(id);
+    }
     const items = new Set([...this.doc.guides, ...this.doc.dimensions, ...this.doc.sections].map((x) => x.id));
     for (const id of [...this.selectedItems]) if (!items.has(id)) this.selectedItems.delete(id);
   }
@@ -701,6 +705,8 @@ export class App {
     this.activeScene = index;
     for (const t of this.doc.tags) t.visible = !sc.hiddenTags.includes(t.name);
     for (const s of this.doc.sections) s.active = s.id === sc.activeSection;
+    this.pruneSelection();
+    this.emit('selection');
     this.vp.perspective = sc.camera.perspective;
     this.refresh();
     this.emit('change');
