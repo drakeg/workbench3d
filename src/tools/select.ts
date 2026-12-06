@@ -193,7 +193,7 @@ export class SelectTool implements Tool {
     for (const f of ctx.mesh.faces.values()) if (test(ctx.mesh.faceVertexIds(f).map(W))) sel.faces.add(f.id);
     for (const [k, [a, b]] of ctx.mesh.allEdges()) if (test([W(a), W(b)])) sel.edges.add(k);
     for (const g of ctx.children) {
-      if (g.hidden) continue;
+      if (!app.doc.isGroupShown(g)) continue;
       const b = g.localBounds();
       if (b.isEmpty()) continue;
       const gm = g.worldMatrix();
