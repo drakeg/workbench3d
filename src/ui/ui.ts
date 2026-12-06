@@ -196,8 +196,7 @@ export class UI {
       const del = h('button', { class: 'mini', type: 'button', title: 'Delete tag (parts become untagged)' }, ['×']);
       del.onclick = () =>
         app.doc.transact('Delete Tag', () => {
-          app.doc.tags = app.doc.tags.filter((x) => x.name !== t.name);
-          for (const g of app.doc.root.walk()) if (g.tag === t.name) g.tag = '';
+          app.doc.deleteTag(t.name);
         });
       el.append(h('div', { class: `ol-item${t.visible ? '' : ' hidden'}` }, [eye, h('span', { class: 'name' }, [t.name]), h('small', { class: 'muted' }, [String(counts.get(t.name) ?? 0)]), del]));
     }
