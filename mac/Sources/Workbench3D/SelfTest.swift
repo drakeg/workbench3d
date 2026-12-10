@@ -174,8 +174,12 @@ enum SelfTest {
         e.setView(.top)
         let topCamera = e.camera.position
         e.addScene()
+        e.select(Selection(groups: [tagged.id]))
         e.setTagVisible("Cabinets", false)
         check("hiding a tag hides its groups", e.doc.isHidden(tagged))
+        check("hiding a tag drops its groups from the selection", !e.selection.groups.contains(tagged.id))
+        e.selectAll()
+        check("Select All skips groups on a hidden tag", !e.selection.groups.contains(tagged.id))
         e.setView(.front)
         e.addScene()
         check("scenes save which tags are hidden", e.doc.scenes.count == 2 && e.doc.scenes[1].hiddenTags == ["Cabinets"] && e.doc.scenes[0].hiddenTags.isEmpty)

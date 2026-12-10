@@ -59,7 +59,8 @@ extension Editor {
         return Workbench3DKit.Scene(name: name,
                                     camera: .init(position: [c.position.x, c.position.y, c.position.z],
                                                   target: [c.target.x, c.target.y, c.target.z], perspective: c.perspective),
-                                    hiddenTags: doc.tags.filter { !$0.visible }.map(\.name))
+                                    hiddenTags: doc.tags.filter { !$0.visible }.map(\.name),
+                                    activeSection: doc.sections.last(where: \.active)?.id)
     }
 
     /// Save the current view as a new scene.
@@ -96,7 +97,7 @@ extension Editor {
         perform("Reorder Scenes") { doc.scenes.move(fromOffsets: from, toOffset: to) }
     }
 
-    /// Go to a scene: its camera, and its tags shown or hidden. (Showing and hiding tags this way
+    /// Go to a scene: its camera, its tags shown or hidden, and its section cut. (Switching these this way
     /// isn't an undo step, like moving the camera.)
     func goToScene(_ i: Int) {
         guard doc.scenes.indices.contains(i) else { return }
@@ -112,6 +113,13 @@ extension Editor {
             let visible = !s.hiddenTags.contains(doc.tags[j].name)
             if doc.tags[j].visible != visible {
                 doc.tags[j].visible = visible
+                tagsChanged = true
+            }
+        }
+        for j in doc.sections.indices {
+            let active = doc.sections[j].id == s.activeSection
+            if doc.sections[j].active != active {
+                doc.sections[j].active = active
                 tagsChanged = true
             }
         }
