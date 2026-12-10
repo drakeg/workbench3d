@@ -24,7 +24,7 @@ extension Editor {
 
     func selectAll() {
         let ctx = context
-        select(Selection(faces: Set(ctx.mesh.faces.keys), edges: Set(ctx.mesh.allEdges()), groups: Set(ctx.children.map(\.id))))
+        select(Selection(faces: Set(ctx.mesh.faces.keys), edges: Set(ctx.mesh.allEdges()), groups: Set(ctx.children.filter { !doc.isHidden($0) }.map(\.id))))
     }
 
     func selectNone() { select(Selection()) }

@@ -141,7 +141,8 @@ final class Editor {
         let edges = Set(ctx.mesh.allEdges())
         selection.faces = selection.faces.filter { ctx.mesh.faces[$0] != nil }
         selection.edges = selection.edges.filter { edges.contains($0) }
-        selection.groups = selection.groups.filter { id in ctx.children.contains { $0.id == id } }
+        // a group hidden directly, by its tag or by a scene switch can't stay selected, or edits would hit invisible parts
+        selection.groups = selection.groups.filter { id in ctx.children.contains { $0.id == id && !doc.isHidden($0) } }
     }
 
     // MARK: changes and undo

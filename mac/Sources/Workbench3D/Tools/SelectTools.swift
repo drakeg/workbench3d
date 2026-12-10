@@ -128,7 +128,7 @@ final class SelectTool: Tool {
         var s = add ? e.selection : Selection()
         for f in ctx.mesh.faces.values where test(f.vertexIds.map(w)) { s.faces.insert(f.id) }
         for k in ctx.mesh.allEdges() where test([w(k.a), w(k.b)]) { s.edges.insert(k) }
-        for g in ctx.children where !g.hidden {
+        for g in ctx.children where !e.doc.isHidden(g) {
             let b = g.localBounds
             if b.isEmpty { continue }
             let gm = g.worldMatrix
