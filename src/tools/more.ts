@@ -283,14 +283,25 @@ export class ScaleTool implements Tool {
   private hover: Grip | null = null;
   private op: { grip: Grip; anchor: THREE.Vector3; live: Live; factor: THREE.Vector3; down: { x: number; y: number } } | null = null;
   private aboutCenter = false;
+  private unsubscribe: (() => void)[] = [];
 
   activate(app: App): void {
     this.computeBox(app);
     this.draw(app);
+    // the grips follow the selection: Select All, the outliner, undo, hiding or a scene switch can all change it
+    const follow = () => {
+      if (this.op) return; // a drag in progress keeps the box it started with
+      this.hover = null;
+      this.computeBox(app);
+      this.draw(app);
+    };
+    this.unsubscribe = [app.on('selection', follow), app.on('change', follow)];
   }
 
   deactivate(app: App): void {
     if (this.op) this.cancel(app);
+    for (const off of this.unsubscribe) off();
+    this.unsubscribe = [];
     app.vp.clearOverlay();
   }
 
