@@ -801,6 +801,10 @@ table.shortcuts td:last-child {
 .cut-group-head strong {
   margin-right: 4px;
 }
+.cut-group-head .cut-cost {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 .cut-group .error {
   color: #c62828;
   margin: 4px 0;

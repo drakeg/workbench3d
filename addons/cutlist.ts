@@ -2,7 +2,10 @@ import type { AddOn, WorkbenchAPI } from '../src/plugins/api';
 import type { Group } from '../src/core/document';
 import { LayoutResult, boardWidthFor, layoutParts } from '../src/core/cutlayout';
 import { PdfDoc, RGB, textWidth } from '../src/core/pdf';
-import { CostEstimate, estimateStockCost, money, parseStockPrice, stockQuoteKey } from '../src/core/materialCost';
+import {
+  CostEstimate, PriceUnit, StockQuote, describeCostLine, estimateStockCost, isPriceUnit, money, parseStockPrice,
+  priceUnitOption, readStockQuotes, stockQuoteKey, writeStockQuotes,
+} from '../src/core/materialCost';
 import { exportCutListCsv } from '../src/core/cutlistCsv';
 
 interface Row {
@@ -38,11 +41,11 @@ interface Settings {
   respectGrain: boolean;
   /** Per stock group key: kind and size the user chose. */
   stock: Record<string, { kind: 'sheet' | 'board'; width: number; length: number }>;
-  /** Local quotes in dollars per purchased sheet or board. Unset is not zero. */
-  prices: Record<string, number>;
+  /** Local quotes keyed by stockQuoteKey(...). Unset is not zero. */
+  quotes: Record<string, StockQuote>;
 }
 
-const DEFAULTS: Settings = { kerf: 0.125, margin: 0, respectGrain: true, stock: {}, prices: {} };
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Every group that holds geometry of its own counts as a part. */
 function parts(root: Group): Group[] {
@@ -120,7 +123,9 @@ function stockGroups(rows: Row[], settings: Settings, fmt: (n: number) => string
 function costEstimate(groups: StockGroup[], layouts: LayoutResult[], settings: Settings): CostEstimate {
   return estimateStockCost(groups.map((g, i) => ({
     key: g.key, label: g.label, count: layouts[i].pieces.length,
-    unitPrice: Number.isFinite(settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)]) && settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)] >= 0 ? settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)] : null,
+    unitPrice: settings.quotes[stockQuoteKey(g.key, g.kind, g.width, g.length)]?.amount ?? null,
+    unit: settings.quotes[stockQuoteKey(g.key, g.kind, g.width, g.length)]?.unit ?? 'piece',
+    dims: { thickness: g.t, width: g.width, length: g.length },
     unplaced: layouts[i].tooBig.length,
   })));
 }
@@ -243,11 +248,11 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
   // A separate pricing page avoids truncating longer cut lists.
   pdf.page(PW, PH);
   pdf.text('Stock purchase estimate (USD)', M, M + 8, { size: 16, bold: true });
-  pdf.text('User-entered prices per whole sheet/board; excludes tax, shipping, labor and hardware.', M, M + 28, { size: 9, color: muted });
+  pdf.text('User-entered prices per sheet/board, board foot or linear foot of purchased stock; excludes tax, shipping, labor and hardware.', M, M + 28, { size: 9, color: muted });
   let costY = M + 54;
-  for (const line of estimate.lines) {
+  for (const [i, line] of estimate.lines.entries()) {
     if (costY > PH - 86) { footer(pageNo++); pdf.page(PW, PH); costY = M + 18; }
-    pdf.text(`${line.label}: ${line.count} × ${money(line.unitPrice)} = ${money(line.extended)}`, M, costY, { size: 10 });
+    pdf.text(`${line.label}: ${describeCostLine(line, groups[i].kind)}`, M, costY, { size: 10 });
     costY += 18;
   }
   if (costY > PH - 84) { footer(pageNo++); pdf.page(PW, PH); costY = M + 18; }
@@ -309,17 +314,22 @@ const cutlist: AddOn = {
   activate(api) {
     const load = (): Settings => {
       try {
-        const saved = JSON.parse(api.storage.get('settings') ?? '{}') as Partial<Settings>;
-        const prices: Record<string, number> = {};
-        for (const [key, value] of Object.entries(saved.prices ?? {})) {
-          if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && Math.round(value * 100) / 100 === value) prices[key] = value;
-        }
-        return { ...DEFAULTS, ...saved, stock: saved.stock ?? {}, prices };
+        const raw: unknown = JSON.parse(api.storage.get('settings') ?? '{}');
+        const saved = isPlainObject(raw) ? raw : {};
+        return {
+          kerf: typeof saved.kerf === 'number' ? saved.kerf : 0.125,
+          margin: typeof saved.margin === 'number' ? saved.margin : 0,
+          respectGrain: typeof saved.respectGrain === 'boolean' ? saved.respectGrain : true,
+          stock: isPlainObject(saved.stock) ? (saved.stock as Settings['stock']) : {},
+          quotes: readStockQuotes(saved.prices, saved.measuredPrices),
+        };
       } catch {
-        return { ...DEFAULTS };
+        return { kerf: 0.125, margin: 0, respectGrain: true, stock: {}, quotes: {} };
       }
     };
-    const save = (s: Settings) => api.storage.set('settings', JSON.stringify(s));
+    const save = (s: Settings) => api.storage.set('settings', JSON.stringify({
+      version: 2, kerf: s.kerf, margin: s.margin, respectGrain: s.respectGrain, stock: s.stock, ...writeStockQuotes(s.quotes),
+    }));
 
     const run = async () => {
       const rows = collectRows(api);
@@ -332,6 +342,10 @@ const cutlist: AddOn = {
       let groups = stockGroups(rows, settings, f);
       let layouts = groups.map((g) => layoutGroup(g, settings));
       let estimate = costEstimate(groups, layouts, settings);
+      // a unit chosen while the price is blank; session-only so a re-render keeps the selection
+      const pendingUnits = new Map<string, PriceUnit>();
+      const quoteKeyOf = (g: StockGroup) => stockQuoteKey(g.key, g.kind, g.width, g.length);
+      const selectedUnit = (qk: string): PriceUnit => settings.quotes[qk]?.unit ?? pendingUnits.get(qk) ?? 'piece';
 
       const bf = (r: Row) => (r.t * r.w * r.l * r.qty) / 144;
       const totalBF = rows.reduce((s, r) => s + bf(r), 0);
@@ -363,7 +377,7 @@ const cutlist: AddOn = {
           </div>
           <div class="cut-groups"></div>
           <div class="cut-estimate" aria-live="polite"></div>
-          <p class="muted">Prices are entered in USD per specific sheet or board size, saved in this browser, and exclude tax, shipping, labor and hardware. A blank price is unknown, not free.</p>
+          <p class="muted">Prices are in USD per sheet or board, per board foot, or per linear foot of the purchased stock (board feet = actual thickness × stock width × stock length ÷ 144). They are saved in this browser for each stock size and exclude tax, shipping, labor and hardware. A blank price is unknown, not free.</p>
         </section>`;
 
       const groupsEl = root.querySelector<HTMLElement>('.cut-groups')!;
@@ -373,6 +387,11 @@ const cutlist: AddOn = {
         estimateEl.textContent = estimate.grandTotal === null
           ? `Quoted subtotal ${money(estimate.quotedSubtotal)} — incomplete: ${estimate.missingQuotes} unquoted stock group(s), ${estimate.unplacedParts} unplaced part(s).`
           : `Estimated stock material total: ${money(estimate.grandTotal)} (${estimate.lines.reduce((n, line) => n + line.count, 0)} purchased stock units).`;
+        const els = [...groupsEl.querySelectorAll<HTMLElement>('.cut-group')];
+        groups.forEach((g, i) => {
+          const costEl = els.find((el) => el.dataset.key === g.key)?.querySelector<HTMLElement>('.cut-cost');
+          if (costEl) costEl.textContent = describeCostLine(estimate.lines[i], g.kind);
+        });
       };
       const render = () => {
         groupsEl.innerHTML = groups
@@ -380,6 +399,11 @@ const cutlist: AddOn = {
             const lay = layouts[i];
             const n = lay.pieces.length;
             const avg = n ? Math.round((lay.pieces.reduce((a, p) => a + p.used, 0) / n) * 100) : 0;
+            const qk = quoteKeyOf(g);
+            const quote = settings.quotes[qk];
+            const unit = selectedUnit(qk);
+            const unitOptions = (['piece', 'board_ft', 'linear_ft'] as const)
+              .map((u) => `<option value="${u}" ${u === unit ? 'selected' : ''}>${esc(priceUnitOption(u, g.kind))}</option>`).join('');
             return `<div class="cut-group" data-key="${esc(g.key)}">
               <div class="cut-group-head">
                 <strong>${esc(g.label)}</strong>
@@ -389,7 +413,9 @@ const cutlist: AddOn = {
                 </select>
                 <label>${g.kind === 'sheet' ? 'Sheet' : 'Board'} <input name="width" type="text" size="6" value="${esc(f(g.width))}" aria-label="Stock width"></label>
                 × <input name="length" type="text" size="6" value="${esc(f(g.length))}" aria-label="Stock length">
-                <label>USD per ${g.kind === 'sheet' ? 'sheet' : 'board'} <input name="price" inputmode="decimal" type="text" size="8" aria-label="Price per stock unit for ${esc(g.label)}" value="${settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)] === undefined ? '' : settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)].toFixed(2)}"></label>
+                <label>USD <input name="price" inputmode="decimal" type="text" size="8" aria-label="Price in USD for ${esc(g.label)}" value="${quote ? quote.amount.toFixed(2) : ''}"></label>
+                <select name="priceUnit" aria-label="Price unit for ${esc(g.label)}">${unitOptions}</select>
+                <span class="cut-cost"></span>
                 <span class="muted">${n} ${g.kind === 'sheet' ? (n === 1 ? 'sheet' : 'sheets') : n === 1 ? 'board' : 'boards'}, ${avg}% used</span>
               </div>
               ${lay.tooBig.map((b) => `<p class="error">${esc(b.name)} (${f(b.length)} × ${f(b.width)}) — ${esc(b.reason)}.</p>`).join('')}
@@ -448,13 +474,30 @@ const cutlist: AddOn = {
           const g = groups.find((x) => x.key === key);
           if (!g) return;
           const cur = { kind: g.kind, width: g.width, length: g.length };
+          if (t.name === 'priceUnit') {
+            if (!isPriceUnit(t.value)) return;
+            const qk = quoteKeyOf(g);
+            const existing = settings.quotes[qk];
+            if (existing) settings.quotes[qk] = { amount: existing.amount, unit: t.value };
+            else pendingUnits.set(qk, t.value);
+            save(settings);
+            updateEstimate();
+            return;
+          }
           if (t.name === 'price') {
+            const qk = quoteKeyOf(g);
+            const selectEl = t.closest<HTMLElement>('.cut-group')?.querySelector<HTMLSelectElement>('select[name=priceUnit]');
+            const unit: PriceUnit = selectEl && isPriceUnit(selectEl.value) ? selectEl.value : selectedUnit(qk);
             const entered = t.value.trim();
             const price = parseStockPrice(entered);
             if (price === null) {
-              delete settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)];
+              delete settings.quotes[qk];
+              pendingUnits.set(qk, unit);
               if (entered) api.ui.toast('Invalid stock price. Enter USD with up to two decimal places, or leave blank for unknown.', 'error');
-            } else settings.prices[stockQuoteKey(g.key, g.kind, g.width, g.length)] = price;
+            } else {
+              settings.quotes[qk] = { amount: price, unit };
+              pendingUnits.delete(qk);
+            }
             save(settings);
             updateEstimate(); // Don't replace a focused input during blur/change.
             return;

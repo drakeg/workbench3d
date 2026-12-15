@@ -29,9 +29,11 @@ export function exportCutListCsv(rows: readonly CutListCsvRow[], estimate: CostE
       r.t.toFixed(4), r.w.toFixed(4), r.l.toFixed(4),
       ...(banded ? [r.band ? r.band.toFixed(4) : ''] : []),
     ].join(',')))
-    .concat(['', 'Stock,Stock units,USD per stock unit,Extended USD,Unplaced parts'])
+    .concat(['', 'Stock,Stock units,USD per price unit,Extended USD,Unplaced parts,Price unit,Priced quantity'])
     .concat(estimate.lines.map((line) => [
       quote(line.label), line.count, line.unitPrice ?? '', line.extended ?? '', line.unplaced,
+      line.unitPrice === null ? '' : line.unit,
+      line.unitPrice === null ? '' : line.unit === 'piece' ? String(line.quantity) : line.quantity.toFixed(2),
     ].join(',')))
     .concat([
       ...(banded ? [`Edge banding (ft),${bandFt.toFixed(2)}`] : []),
