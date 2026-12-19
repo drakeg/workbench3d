@@ -35,9 +35,9 @@
 
 ## Sprint 03 — Shop output
 - WB-016 (3 pts): generate a six-panel sample cabinet for the cut-list/shop workflow. **Current:** Done — [PR #38](https://github.com/drakeg/workbench3d/pull/38) merged; browser smoke verifies six parts, cut-list rows, and sheet layout. Customer validation remains pending.
-- WB-004 (5 pts): printable orthographic shop drawings with dimensions and predictable scaling. **Current:** First increment merged — [PR #41](https://github.com/drakeg/workbench3d/pull/41), wireframe PDF and hidden-tag tests passed; detailed fabrication sheets remain future work.
-- WB-005 (3 pts): material price input, quantity and cost estimation with explicit units, regression tests. **Current:** [PR #40](https://github.com/drakeg/workbench3d/pull/40) merged (whole sheet/board pricing); the explicit $/board-ft and $/linear-ft units increment is In Review, not Done; native Mac parity pending.
-**Exit:** sample cabinet can yield clear drawings and a reproducible material estimate. Split WB-004 if needed.
+- WB-004 (5 pts): printable orthographic shop drawings with dimensions and predictable scaling. **Current:** Done in web app — [PR #41](https://github.com/drakeg/workbench3d/pull/41) (dimensioned wireframe views, fixed scale) plus the Sprint 03 batch PR (title block with project/date/units/scale/sheet n of m, one fabrication sheet per unique part with qty and material, labels in document units; unit + browser smoke coverage). Hidden-line removal and per-part joinery callouts remain future work.
+- WB-005 (3 pts): material price input, quantity and cost estimation with explicit units, regression tests. **Current:** Done — [PR #40](https://github.com/drakeg/workbench3d/pull/40) (whole sheet/board pricing) and [PR #93](https://github.com/drakeg/workbench3d/pull/93) ($/board-ft and $/linear-ft units); native Mac parity pending.
+**Exit:** sample cabinet can yield clear drawings and a reproducible material estimate. **Met in web app** (Sprint 03 batch PR); Mac parity tracked separately.
 
 ## Sprint 04 — RV planning
 - WB-006 (5 pts): configurable interior footprint and appliance blocks via reusable, editable shapes.

@@ -71,7 +71,8 @@ check('grouped', s.groups === 1, s);
 await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
 s = await state();
 check('undo group', s.groups === 0, s);
-await page.keyboard.press(process.platform === 'darwin' ? 'Meta+y' : 'Control+y');
+// must match edit.redo's shortcut: Mod+Shift+Z on macOS, Mod+Y elsewhere
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y');
 s = await state();
 check('redo group', s.groups === 1, s);
 
@@ -727,6 +728,15 @@ const bdFtSheets = await page.locator('.cutlist-view .cut-sheet').count();
 check('board-foot price shows quantity and total', bdFtCost.includes('bd ft') && bdFtEstimate.includes('$' + (bdFtSheets * 48).toFixed(2)), { bdFtCost, bdFtEstimate });
 await page.screenshot({ path: `${out}/cabinet-cost-board-ft.png` });
 await page.screenshot({ path: `${out}/cabinet-demo.png` });
+
+// Shop views PDF: assembly sheet + one fabrication sheet per unique part, each with a title block
+await page.evaluate(() => { delete window.showSaveFilePicker; });
+const [shopDownload] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.workbench.runCommand('file.exportDrawing'))]);
+const shopPdf = (await (await import('node:fs')).promises.readFile(await shopDownload.path())).toString('latin1');
+const shopPages = Number(/\/Count (\d+)/.exec(shopPdf)?.[1] ?? 0);
+const partSheets = (shopPdf.match(/\(Part: /g) ?? []).length;
+check('shop views PDF has a title block on every sheet', shopPages > 1 && shopPdf.includes(`(1 of ${shopPages})`) && shopPdf.includes(`(${shopPages} of ${shopPages})`), { shopPages });
+check('shop views PDF has one fabrication sheet per unique part', partSheets >= 4 && shopPages === partSheets + 1 && shopPdf.includes('(Part: Side)'), { shopPages, partSheets });
 
 await page.keyboard.press('Escape'); // close the Cut List before testing the unsaved-file prompt
 // WB-021: drag a part out of the cabinet in the Outliner; it stays where it is in the model.

@@ -16,3 +16,4 @@ mac/Resources/
 .env
 .env.*
 !.env.example
+cutting-plan.pdf
