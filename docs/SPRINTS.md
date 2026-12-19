@@ -37,6 +37,7 @@
 - WB-016 (3 pts): generate a six-panel sample cabinet for the cut-list/shop workflow. **Current:** Done — [PR #38](https://github.com/drakeg/workbench3d/pull/38) merged; browser smoke verifies six parts, cut-list rows, and sheet layout. Customer validation remains pending.
 - WB-004 (5 pts): printable orthographic shop drawings with dimensions and predictable scaling. **Current:** First increment merged — [PR #41](https://github.com/drakeg/workbench3d/pull/41), wireframe PDF and hidden-tag tests passed; detailed fabrication sheets remain future work.
 - WB-005 (3 pts): material price input, quantity and cost estimation with explicit units, regression tests. **Current:** [PR #40](https://github.com/drakeg/workbench3d/pull/40) merged (whole sheet/board pricing); the explicit $/board-ft and $/linear-ft units increment is In Review, not Done; native Mac parity pending.
+- Defect (smoke, macOS): "redo group" failed and cascaded into the 2x4, square-tube and 3-part cut-list checks because the smoke pressed Cmd+Y, which is not bound on macOS (redo is Cmd+Shift+Z). **Current:** test fix In Review; needs a macOS smoke run to confirm.
 **Exit:** sample cabinet can yield clear drawings and a reproducible material estimate. Split WB-004 if needed.
 
 ## Sprint 04 — RV planning
