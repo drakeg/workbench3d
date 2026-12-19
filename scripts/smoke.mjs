@@ -715,6 +715,17 @@ await priceField.dispatchEvent('change');
 const pricedEstimate = await page.locator('.cutlist-view .cut-estimate').innerText();
 check('cabinet material estimate uses whole sheet price', pricedEstimate.includes('$48.75') && pricedEstimate.includes('Estimated stock material total'), pricedEstimate);
 await page.screenshot({ path: `${out}/cabinet-cost-estimate.png` });
+// explicit price units: board-foot pricing keeps the amount and reprices by purchased volume
+const unitSelect = page.locator('.cutlist-view select[name="priceUnit"]').first();
+check('price unit defaults to per sheet', (await unitSelect.inputValue()) === 'piece', await unitSelect.inputValue());
+await unitSelect.selectOption('board_ft');
+await priceField.fill('2.00');
+await priceField.dispatchEvent('change');
+const bdFtCost = await page.locator('.cutlist-view .cut-cost').first().innerText();
+const bdFtEstimate = await page.locator('.cutlist-view .cut-estimate').innerText();
+const bdFtSheets = await page.locator('.cutlist-view .cut-sheet').count();
+check('board-foot price shows quantity and total', bdFtCost.includes('bd ft') && bdFtEstimate.includes('$' + (bdFtSheets * 48).toFixed(2)), { bdFtCost, bdFtEstimate });
+await page.screenshot({ path: `${out}/cabinet-cost-board-ft.png` });
 await page.screenshot({ path: `${out}/cabinet-demo.png` });
 
 await page.keyboard.press('Escape'); // close the Cut List before testing the unsaved-file prompt

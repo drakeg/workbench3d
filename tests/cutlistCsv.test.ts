@@ -36,6 +36,20 @@ describe('WB-019 cut list and shop exports', () => {
     expect(csv).toContain('Estimated material total USD,INCOMPLETE');
   });
 
+  it('appends price unit and priced quantity columns to the cost block', () => {
+    const estimate = estimateStockCost([
+      { key: 'a', label: 'A', count: 3, unitPrice: 6, unit: 'board_ft', dims: { thickness: 0.75, width: 5.5, length: 96 }, unplaced: 0 },
+      { key: 'b', label: 'B', count: 1, unitPrice: null, unplaced: 0 },
+      { key: 'c', label: 'C', count: 2, unitPrice: 10, unplaced: 0 },
+    ]);
+    const lines = exportCutListCsv([{ qty: 1, name: 'P', material: 'M', t: 1, w: 1, l: 1 }], estimate, (n) => String(n)).split('\n');
+    const i = lines.indexOf('Stock,Stock units,USD per price unit,Extended USD,Unplaced parts,Price unit,Priced quantity');
+    expect(i).toBeGreaterThan(0);
+    expect(lines[i + 1].endsWith(',board_ft,8.25')).toBe(true);
+    expect(lines[i + 2].endsWith(',,')).toBe(true);
+    expect(lines[i + 3].endsWith(',piece,2')).toBe(true);
+  });
+
   it('keeps fractional cutting dimensions and PDF envelope based on the model, not the displayed rounding', () => {
     const cut = layoutParts([{ name: 'Test', width: 0.1875, length: 12.125, qty: 2, canRotate: false }],
       { width: 1, length: 30 }, { kerf: 0.125, margin: 0 });
