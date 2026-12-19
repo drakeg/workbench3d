@@ -36,7 +36,7 @@ Long-term capabilities and rough priorities, open to discussion in issues. The a
 - ✅ Tags / layers with visibility
 - [ ] Printable shop drawings: orthographic views with dimensions to PDF
 - ✅ Cut list layout: parts on sheets and boards with saw kerf, trim and grain; steel cut from 20' sticks; printable PDF cutting plan
-- ✅ Cut list: optional user-entered stock prices and material estimate (PR #40)
+- ✅ Cut list: optional user-entered stock prices and material estimate (PR #40); per-board-foot and per-linear-foot price units in review
 - [ ] Cut list: edge banding, offcut reuse across projects and part labels
 
 ## Trade-specific add-ons

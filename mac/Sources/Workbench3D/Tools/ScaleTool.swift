@@ -40,6 +40,17 @@ final class ScaleTool: Tool {
     private var hover: Grip?
     private var op: Op?
     private var aboutCenter = false
+    /// Editor version the box was computed at; a newer one means the selection or model may have changed.
+    private var boxVersion = -1
+
+    /// The grips follow the selection: Select All, the outliner, undo, hiding or a scene switch can all change it.
+    /// A drag in progress keeps the box it started with.
+    private func refreshIfStale(_ e: Editor) {
+        guard op == nil, boxVersion != e.version else { return }
+        hover = nil
+        computeBox(e)
+        draw(e)
+    }
 
     func activate(_ e: Editor) {
         computeBox(e)
@@ -54,6 +65,7 @@ final class ScaleTool: Tool {
     // MARK: box and grips
 
     private func computeBox(_ e: Editor) {
+        boxVersion = e.version
         box = nil
         grips = []
         let groups = e.selectedGroups
@@ -136,6 +148,7 @@ final class ScaleTool: Tool {
     // MARK: input
 
     func mouseMoved(_ ev: ToolEvent, _ e: Editor) {
+        refreshIfStale(e)
         guard let op else {
             let g = nearestGrip(e, ev.pt)
             if g != hover {
@@ -190,6 +203,7 @@ final class ScaleTool: Tool {
 
     func mouseDown(_ ev: ToolEvent, _ e: Editor) {
         if op != nil { return finish(e) }
+        refreshIfStale(e)
         guard let b = box else {
             // pick what's under the cursor, like Move does
             guard let p = pickEntity(e, ev.pt, allowExit: false) else { return }

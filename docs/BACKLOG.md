@@ -8,7 +8,7 @@ This is the actionable companion to [ROADMAP.md](../ROADMAP.md) and [SPRINTS.md]
 | WB-002 | P2 | 3 | Done (PR #35) | Import STL mesh into a new model/group with predictable units, useful errors and fixtures | Import architecture investigation |
 | WB-003 | P2 | 3 | Done (PR #36) | Export glTF/GLB with preserved group transforms and colors and loadable fixture | Mesh export coverage |
 | WB-004 | P2 | 5 | In progress (wireframe increment merged in PR #41) | Offer printable orthographic shop drawing with dimensions and correct page scale | Dimension and PDF modules |
-| WB-005 | P2 | 3 | Done (PR #40) | Cut-list estimate accepts stock prices and displays calculated cost totals | Cut-list layout |
+| WB-005 | P2 | 3 | Done (PR #40); explicit price units increment in review (PR #TBD); Mac parity pending | Cut-list estimate accepts stock prices and displays calculated cost totals | Cut-list layout |
 | WB-006 | P2 | 5 | Proposed | RV floor plan starter templates plus commonly used appliance shapes and editable dimensions | Add-on API |
 | WB-007 | P2 | 5 | Proposed | Follow Me sweep can construct a simple profile along a path; test closed solids and undo | Geometry engine |
 | WB-008 | P2 | 3 | Done (PR #32) | Save/open round-trip tests and import failure reporting protect user files | Serialization fixtures |
@@ -34,7 +34,7 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 | WB-017 | P1 | 5 | In Review (first increment) | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
 | WB-018 | P1 | 8 | Proposed | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
 | WB-019 | P1 | 3 | In progress (PR #49 merged; CSV/PDF export fixture PR pending; native parity remains) | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
-| WB-020 | P1 | 5 | In progress (web increment PR #81 merged; native Mac parity in review) | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
+| WB-020 | P1 | 5 | In Review (PRs #81, #87 merged; Scale-tool selection in review) | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
 | WB-021 | P1 | 5 | Done (PR #74; Mac Outliner drag in PR #76) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
 | WB-022 | P1 | 5 | In progress (PRs #52, #55 and #56 merged; L-shaped parts remain) | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
 | WB-023 | P1 | 3 | In progress (PRs #60, #63, #64 merged; dialog reopen/persistence smoke in review) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
