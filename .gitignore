@@ -16,4 +16,6 @@ mac/Resources/
 .env
 .env.*
 !.env.example
+
+# Smoke-test output (scripts/smoke.mjs writes it to the screenshot dir, default repo root)
 cutting-plan.pdf

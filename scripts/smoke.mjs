@@ -71,7 +71,7 @@ check('grouped', s.groups === 1, s);
 await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
 s = await state();
 check('undo group', s.groups === 0, s);
-// must match edit.redo's shortcut: Mod+Shift+Z on macOS, Mod+Y elsewhere
+// Redo is Cmd+Shift+Z on macOS (Cmd+Y is not bound there) and Ctrl+Y elsewhere.
 await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y');
 s = await state();
 check('redo group', s.groups === 1, s);
