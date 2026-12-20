@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { WorkbenchDocument } from '../src/core/document';
 import { insertCabinetDemo } from '../src/core/sampleCabinet';
-import { collectShopDrawing, exportShopDrawing } from '../src/core/shopDrawing';
+import { Box3 } from 'three';
+import { collectShopDrawing, collectShopParts, exportShopDrawing, pickScale } from '../src/core/shopDrawing';
+import { defaultUnits } from '../src/core/units';
 
 describe('dimensioned orthographic shop views', () => {
-  it('produces a printable one-page PDF with the exact cabinet envelope and a fixed scale', () => {
+  it('produces a printable PDF with the exact cabinet envelope and a fixed scale', () => {
     const doc = new WorkbenchDocument();
     doc.transact('Sample', () => insertCabinetDemo(doc));
     const info = collectShopDrawing(doc.root);
@@ -14,7 +16,7 @@ describe('dimensioned orthographic shop views', () => {
     expect(info.edges.length).toBeGreaterThan(40);
     const pdf = new TextDecoder('latin1').decode(exportShopDrawing(doc.root, 'Cabinet demo'));
     expect(pdf).toMatch(/^%PDF-1\.4/);
-    expect(pdf).toContain('/Count 1');
+    expect(pdf).toMatch(/\/Count ([5-9]|1\d)/);
     expect(pdf).toContain(String.raw`(Scale 1:12 \(print at 100%, no fit-to-page\) | Dimensions in inches)`);
     expect(pdf).toContain('(24.000 in)');
     expect(pdf).toContain('(30.000 in)');
@@ -81,5 +83,38 @@ describe('dimensioned orthographic shop views', () => {
     const result = collectShopDrawing(doc.root);
     expect(result.scale).toBeGreaterThanOrEqual(96);
     expect(exportShopDrawing(doc.root).byteLength).toBeGreaterThan(500);
+  });
+
+  it('groups identical parts and gives each its own fixed scale', () => {
+    const doc = new WorkbenchDocument();
+    doc.transact('Sample', () => insertCabinetDemo(doc));
+    const parts = collectShopParts(doc.root, undefined, (g) => doc.partName(g));
+    expect(parts.map((p) => [p.name, p.qty])).toEqual([['Side', 2], ['Top and bottom', 2], ['Back', 1], ['Shelf', 1]]);
+    expect(parts.reduce((n, p) => n + p.qty, 0)).toBe(6);
+    for (const p of parts) expect(p.material).toBe('Plywood');
+  });
+
+  it('picks the smallest standard scale that fits every view', () => {
+    const box = (x: number, y: number, z: number) => new Box3(new Vector3(0, 0, 0), new Vector3(x, y, z));
+    expect(pickScale(box(2, 2, 2))).toBe(1);
+    expect(pickScale(box(24, 24, 30))).toBe(12);
+    expect(pickScale(box(96, 48, 0.75))).toBe(48);
+    expect(pickScale(box(10_000, 10, 10))).toBeGreaterThanOrEqual(256);
+  });
+
+  it('adds a title block and one fabrication sheet per unique part, in document units', () => {
+    const doc = new WorkbenchDocument();
+    doc.transact('Sample', () => insertCabinetDemo(doc));
+    const pdf = new TextDecoder('latin1').decode(
+      exportShopDrawing(doc.root, 'Cabinet demo', undefined, { units: defaultUnits, date: '2026-12-19', partName: (g) => doc.partName(g) }),
+    );
+    expect(pdf).toContain('/Count 5');
+    for (let i = 1; i <= 5; i++) expect(pdf).toContain(`(${i} of 5)`);
+    expect(pdf).toContain('(2026-12-19)');
+    expect(pdf).toContain('(Part: Side)');
+    expect(pdf).toContain('(Part: Shelf)');
+    expect(pdf).toContain('(Qty 2 | Material: Plywood)');
+    expect(pdf).toContain(String.raw`(2' 6")`);
+    expect(pdf).not.toContain('(30.000 in)');
   });
 });
