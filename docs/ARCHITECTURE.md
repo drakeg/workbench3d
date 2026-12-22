@@ -9,6 +9,7 @@ src/
     geom.ts        Plane math, polygon normals, triangulation helpers.
     mesh.ts        The editable geometry of one group: vertices, planar faces with holes,
                    loose lines. addPolygon / addLine / pushPull / splitEdge / erase…
+    followMe.ts    Follow Me: ordering a path of edges and sweeping a face along it into a closed solid.
     document.ts    Group tree (each group = mesh + transform), undo/redo, serialization.
     export.ts      STL and OBJ export.
   app/

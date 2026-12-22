@@ -30,13 +30,13 @@ export const MATERIALS: { name: string; color: string }[] = [
 // 'App' is the Mac application menu (About, Settings...). Elsewhere those items live in File and Help.
 const MENU_ORDER = ['App', 'File', 'Edit', 'View', 'Draw', 'Tools', 'Add-ons', 'Help'];
 export const TOOL_MENUS: Record<string, string[]> = {
-  Draw: ['line', 'arc', 'rect', 'circle', 'polygon'],
-  Tools: ['select', 'eraser', 'paint', 'pushpull', 'offset', 'move', 'rotate', 'scale', 'tape', 'dimension', 'section', 'orbit', 'pan', 'zoom'],
+  Draw: ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon'],
+  Tools: ['select', 'eraser', 'paint', 'pushpull', 'followme', 'offset', 'move', 'rotate', 'scale', 'tape', 'dimension', 'section', 'orbit', 'pan', 'zoom'],
 };
 const TOOLBAR: string[][] = [
   ['select', 'eraser', 'paint'],
-  ['line', 'arc', 'rect', 'circle', 'polygon'],
-  ['pushpull', 'offset', 'move', 'rotate', 'scale'],
+  ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon'],
+  ['pushpull', 'followme', 'offset', 'move', 'rotate', 'scale'],
   ['tape', 'dimension', 'section'],
   ['orbit', 'pan', 'zoom'],
 ];
