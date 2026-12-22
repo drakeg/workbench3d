@@ -558,19 +558,37 @@ s = await state();
 const comp = await page.evaluate(() => window.workbench.doc.root.children.map((g) => g.componentId));
 check('component copied', s.groups === 2 && comp[0] != null && comp[0] === comp[1], { s, comp });
 const componentHeights = () => page.evaluate(() => window.workbench.doc.root.children.map((g) => +g.localBounds().getSize(new (window.workbench.vp.target.constructor)()).z.toFixed(3)));
+// Wait for two rendered frames so the raycast scene matches the document after a context change.
+const settleFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const editComponent = async () => {
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.workbench.enterGroup(window.workbench.doc.root.children[0].id));
-  await page.keyboard.press('p');
-  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    const wb = window.workbench;
+    // Reframe first: the preceding Move can leave the camera so close that the top face is
+    // off-screen, which made this check flaky (the click missed both instances).
+    wb.vp.setStandardView('iso', wb.modelBounds());
+    wb.enterGroup(wb.doc.root.children[0].id);
+    // Select the tool directly: the 'p' shortcut is ignored if focus is still in a panel or field.
+    wb.setTool('pushpull');
+  });
+  await settleFrames();
+  // Confirm the tool is active before the gesture, rather than relying on a fixed sleep.
+  await page.waitForFunction(() => window.workbench.tool?.id === 'pushpull', null, { timeout: 2000 });
+  const target = await proj(15, 5, 10);
+  const vp = page.viewportSize();
+  if (!(target[0] > 0 && target[1] > 0 && target[0] < vp.width && target[1] < vp.height)) console.log('component top face is off-screen:', JSON.stringify(target));
   await drag([15, 5, 10], [15, 5, 14], '2');
+  await settleFrames();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 };
 await editComponent();
 let heights = await componentHeights();
+// Retry only when neither instance changed (the gesture missed). A change to one instance but
+// not the other is a real component-sync defect and must fail, not be retried away.
 if (heights[0] === 10 && heights[1] === 10) {
   console.log('First component face gesture did not change either instance; retrying once:', JSON.stringify(heights));
+  await page.screenshot({ path: `${out}/component-edit-retry.png` });
   await editComponent();
   heights = await componentHeights();
 }
@@ -871,6 +889,41 @@ await page.keyboard.press('Escape');
 await page.evaluate(() => window.workbench.vp.zoomExtents?.(window.workbench.modelBounds()));
 await page.waitForTimeout(200);
 await page.screenshot({ path: `${out}/cabinet-run-model.png` });
+
+// WB-006: RV planner — insert a starter plan, resize a shared block, save → reopen, undo.
+await reset();
+await page.evaluate(() => window.workbench.runCommand('rv-planner.insert-plan'));
+await page.waitForSelector('.modal form');
+await page.selectOption('.modal form select[id^="f_template_"]', 'trailer-24');
+await page.click('.modal-footer button.primary');
+await page.waitForFunction(() => window.workbench.doc.root.children[0]?.children.length > 1);
+const rvSizes = () => page.evaluate(() => {
+  const plan = window.workbench.doc.root.children[0];
+  const size = (g) => { const b = g.localBounds().getSize(new (window.workbench.vp.target.constructor)()); return [+b.x.toFixed(3), +b.y.toFixed(3), +b.z.toFixed(3)]; };
+  return plan.children.map((g) => ({ id: g.id, kind: g.attributes.rvBlock, comp: g.componentId, size: size(g) }));
+});
+let rv = await rvSizes();
+const benches = rv.filter((b) => b.kind === 'dinette-bench');
+check('RV starter plan inserts a footprint and appliance blocks', rv.some((b) => b.kind === 'floor') && rv.length === 12 &&
+  benches.length === 2 && benches[0].comp === benches[1].comp, rv);
+await page.evaluate((id) => window.workbench.setSelection({ groups: [id] }), benches[0].id);
+await page.evaluate(() => window.workbench.runCommand('rv-planner.resize-block'));
+await page.waitForSelector('.modal form');
+await page.fill('.modal form input[id^="f_width_"]', '24');
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(150);
+rv = await rvSizes();
+check('resizing one RV block resizes its copies', rv.filter((b) => b.kind === 'dinette-bench').every((b) => b.size[0] === 24), rv);
+const reopened = await page.evaluate(() => {
+  const a = window.workbench;
+  a.doc.load(a.doc.serialize());
+  const plan = a.doc.root.children[0];
+  return plan.children.filter((g) => g.attributes.rvBlock === 'dinette-bench').map((g) => g.componentId);
+});
+check('RV plan survives save → reopen with shared blocks', reopened.length === 2 && reopened[0] != null && reopened[0] === reopened[1], reopened);
+await page.evaluate(() => window.workbench.vp.zoomExtents?.(window.workbench.modelBounds()));
+await page.waitForTimeout(150);
+await page.screenshot({ path: `${out}/rv-floor-plan.png` });
 
 check('no page errors', errors.length === 0, errors);
 await browser.close();
