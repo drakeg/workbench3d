@@ -9,7 +9,8 @@ This is the actionable companion to [ROADMAP.md](../ROADMAP.md) and [SPRINTS.md]
 | WB-003 | P2 | 3 | Done (PR #36) | Export glTF/GLB with preserved group transforms and colors and loadable fixture | Mesh export coverage |
 | WB-004 | P2 | 5 | In progress (wireframe increment merged in PR #41) | Offer printable orthographic shop drawing with dimensions and correct page scale | Dimension and PDF modules |
 | WB-005 | P2 | 3 | Done (PR #40); explicit price units increment in review (PR #TBD); Mac parity pending | Cut-list estimate accepts stock prices and displays calculated cost totals | Cut-list layout |
-| WB-006 | P2 | 5 | In Review (Sprint 04 batch PR) | RV floor plan starter templates plus commonly used appliance shapes and editable dimensions | Add-on API |
+| WB-006 | P2 | 5 | In Review (PR #96) | RV floor plan starter templates plus commonly used appliance shapes and editable dimensions | Add-on API |
+| WB-039 | P2 | 3 | Done (PR #98) | Price book: source and date for each saved stock price, stale-price warnings, CSV import/export, check-price search links; no retailer scraping | WB-005 |
 | WB-007 | P2 | 5 | Proposed | Follow Me sweep can construct a simple profile along a path; test closed solids and undo | Geometry engine |
 | WB-008 | P2 | 3 | Done (PR #32) | Save/open round-trip tests and import failure reporting protect user files | Serialization fixtures |
 | WB-009 | P3 | 3 | Proposed | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |

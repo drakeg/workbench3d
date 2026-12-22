@@ -734,6 +734,23 @@ await priceField.dispatchEvent('change');
 const pricedEstimate = await page.locator('.cutlist-view .cut-estimate').innerText();
 check('cabinet material estimate uses whole sheet price', pricedEstimate.includes('$48.75') && pricedEstimate.includes('Estimated stock material total'), pricedEstimate);
 await page.screenshot({ path: `${out}/cabinet-cost-estimate.png` });
+// Price book: each saved price records its date, offers check-price links, and round-trips through CSV.
+const todayIso = await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
+const priceMeta = await page.locator('.cutlist-view .cut-price-meta').first().innerText();
+const priceLinks = await page.locator('.cutlist-view .cut-price-meta').first().locator('a').evaluateAll((as) => as.map((a) => a.href));
+check('saved price shows its date and check-price links', priceMeta.includes(todayIso) && priceMeta.includes('Check price') &&
+  priceLinks.some((h) => h.startsWith('https://www.homedepot.com/s/')) && priceLinks.some((h) => h.startsWith('https://www.lowes.com/search')), { priceMeta, priceLinks });
+const [bookDownload] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:has-text("Export prices")')]);
+const bookCsv = await (await import('node:fs')).promises.readFile(await bookDownload.path(), 'utf8');
+check('price book export includes the sheet price and date', bookCsv.startsWith('material,thickness_in') && bookCsv.includes('48.75') && bookCsv.includes(todayIso), bookCsv);
+await page.waitForSelector('.cutlist-view');
+const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal-footer button:has-text("Import prices")')]);
+await chooser.setFiles({ name: 'prices.csv', mimeType: 'text/csv', buffer: Buffer.from(bookCsv.replace('48.75', '50.00')) });
+await page.waitForFunction(() => document.querySelector('.cutlist-view input[name="price"]')?.value === '50.00', null, { timeout: 5000 }).catch(() => {});
+const importedPrice = await page.locator('.cutlist-view input[name="price"]').first().inputValue().catch(() => '');
+check('price book import updates the saved price', importedPrice === '50.00', importedPrice);
+await page.click('.cutlist-view [data-tab=layout]').catch(() => {});
+await page.screenshot({ path: `${out}/price-book.png` });
 // explicit price units: board-foot pricing keeps the amount and reprices by purchased volume
 const unitSelect = page.locator('.cutlist-view select[name="priceUnit"]').first();
 check('price unit defaults to per sheet', (await unitSelect.inputValue()) === 'piece', await unitSelect.inputValue());

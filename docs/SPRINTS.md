@@ -9,7 +9,7 @@
 | 01 — Reliability | Nov 19–Dec 2, 2026 | Harden measurements and file safety | WB-001, WB-008, WB-013, WB-014, WB-015 | Completed — PR #37 merged; Docker CI passed |
 | 02 — Import/export | Dec 3–16, 2026 | Make external 3D models easier to exchange | WB-002, WB-003 | Delivered early — PRs #35 and #36 merged |
 | 03 — Shop output | Dec 17–30, 2026 | Produce useful drawings and material budgets | WB-004, WB-005, WB-016 | Started early — WB-016 merged; WB-005 merged; WB-004 wireframe merged; detailed drawings pending |
-| 04 — RV planning | Dec 31, 2026–Jan 13, 2027 | Speed RV interior layouts and editable parts | WB-006 | Started early — Sprint 04 batch PR in review |
+| 04 — RV planning | Dec 31, 2026–Jan 13, 2027 | Speed RV interior layouts and editable parts | WB-006 | Started early — [PR #96](https://github.com/drakeg/workbench3d/pull/96) in review |
 | 05 — Geometry tools | Jan 14–27, 2027 | Add path-based shaping for fabrication | WB-007, WB-010 | Proposed |
 | 06 — Workflow and interoperability | Jan 28–Feb 10, 2027 | Expand CNC export and efficient editing | WB-011, WB-009 | Proposed |
 | 07 — Peer-driven safety and correctness | Next ready hardening track (dates TBD) | Prevent data loss, wrong measurements, stale scenes and broken cutting plans | WB-017, WB-018, WB-019, WB-020, WB-022, WB-023 | Proposed — P1 acceptance in peer register |
@@ -41,11 +41,12 @@
 **Exit:** sample cabinet can yield clear drawings and a reproducible material estimate. **Met in web app** (Sprint 03 batch PR); Mac parity tracked separately.
 
 ## Sprint 04 — RV planning
-- WB-006 (5 pts): configurable interior footprint and appliance blocks via reusable, editable shapes. **Current:** In Review — Sprint 04 batch PR: RV Planner add-on with three starter plans, 13 block kinds as component instances, resize (all copies or one), save/reopen and undo unit tests, browser smoke; workflow in [RV_PLANNING.md](RV_PLANNING.md). Native Mac parity pending.
+- WB-006 (5 pts): configurable interior footprint and appliance blocks via reusable, editable shapes. **Current:** In Review — [PR #96](https://github.com/drakeg/workbench3d/pull/96): RV Planner add-on with three starter plans, 13 block kinds as component instances, resize (all copies or one), save/reopen and undo unit tests, browser smoke; workflow in [RV_PLANNING.md](RV_PLANNING.md). Native Mac parity pending.
 - Defect (smoke, flaky): "editing one instance updates the other" intermittently failed `[10,10]` because the preceding Move left the camera too close and the top-face click landed off-screen. **Current:** In Review — smoke reframes the view, selects Push/Pull directly and waits for rendered frames; 5/5 local runs green.
 **Exit:** sample RV layout loads/saves/reopens, dimensions remain editable, and the workflow is documented.
 
 ## Sprint 05 — Geometry tools
+- WB-039 (3 pts, pulled forward): price book for the cut-list estimate — each saved price keeps its store, https link and date; prices older than 60 days are flagged; CSV import/export of the price book; Home Depot / Lowe's search links. **Current:** Done — [PR #98](https://github.com/drakeg/workbench3d/pull/98) merged; unit tests and browser smoke cover date, links, export and import. No retailer data is fetched (no official pricing APIs; scraping avoided).
 - WB-007 (5 pts): minimal Follow Me sweep over a defined path, with geometry and undo tests.
 - WB-010 (3 pts): 3-point arc tool with typed dimensions and keyboard handling.
 **Exit:** demonstrated use cases produce stable geometry, correct saving and undo.
@@ -103,7 +104,7 @@
 |---|---|---|---|---|
 | 01 | [PR #29](https://github.com/drakeg/workbench3d/pull/29), [PR #32](https://github.com/drakeg/workbench3d/pull/32), [PR #34](https://github.com/drakeg/workbench3d/pull/34) merged | Badge and Docker CI passed | No blockers | Verify container and prepare customer demo |
 | 02 | PRs #35 and #36 merged | CI passed | None | Continue fabrication features |
-| 03 | [PR #38](https://github.com/drakeg/workbench3d/pull/38), [PR #40](https://github.com/drakeg/workbench3d/pull/40), [PR #41](https://github.com/drakeg/workbench3d/pull/41) merged | CI verified for each PR | Detailed fabrication views unfinished | Validate pilot cabinet drawing workflow |\n| 04 | Sprint 04 batch PR (in review) | vitest 169/169, smoke 75/75 ×5, platform smoke green locally | Mac parity for RV Planner | Validate with a real coach layout |
+| 03 | [PR #38](https://github.com/drakeg/workbench3d/pull/38), [PR #40](https://github.com/drakeg/workbench3d/pull/40), [PR #41](https://github.com/drakeg/workbench3d/pull/41) merged | CI verified for each PR | Detailed fabrication views unfinished | Validate pilot cabinet drawing workflow |\n| 04 | [PR #96](https://github.com/drakeg/workbench3d/pull/96) (in review); [PR #98](https://github.com/drakeg/workbench3d/pull/98) price book merged | vitest 169/169, smoke 75/75 ×5, platform smoke green locally | Mac parity for RV Planner | Validate with a real coach layout |
 | 05–06 | None yet | Not run | Proposed | Confirm capacity before starting |
 
 Use actual merged PR links and CI results here rather than guessed outcomes. Move unfinished work forward intentionally; urgent P0/P1 work may displace planned features.

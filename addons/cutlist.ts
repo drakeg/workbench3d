@@ -6,6 +6,10 @@ import {
   CostEstimate, PriceUnit, StockQuote, describeCostLine, estimateStockCost, isPriceUnit, money, parseStockPrice,
   priceUnitOption, readStockQuotes, stockQuoteKey, writeStockQuotes,
 } from '../src/core/materialCost';
+import {
+  DEFAULT_STALE_DAYS, PriceMeta, checkPriceLinks, exportPriceBookCsv, importPriceBookCsv, isStale, isoDay, parseQuoteKey,
+  priceAgeDays, readPriceMeta, safeUrl,
+} from '../src/core/priceBook';
 import { exportCutListCsv } from '../src/core/cutlistCsv';
 
 interface Row {
@@ -43,6 +47,10 @@ interface Settings {
   stock: Record<string, { kind: 'sheet' | 'board'; width: number; length: number }>;
   /** Local quotes keyed by stockQuoteKey(...). Unset is not zero. */
   quotes: Record<string, StockQuote>;
+  /** Price book: source and date of each quote, keyed like quotes. */
+  meta: Record<string, PriceMeta>;
+  /** A quote older than this many days is flagged for re-checking. */
+  staleDays: number;
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -322,13 +330,16 @@ const cutlist: AddOn = {
           respectGrain: typeof saved.respectGrain === 'boolean' ? saved.respectGrain : true,
           stock: isPlainObject(saved.stock) ? (saved.stock as Settings['stock']) : {},
           quotes: readStockQuotes(saved.prices, saved.measuredPrices),
+          meta: readPriceMeta(saved.priceMeta),
+          staleDays: typeof saved.staleDays === 'number' && saved.staleDays > 0 ? saved.staleDays : DEFAULT_STALE_DAYS,
         };
       } catch {
-        return { kerf: 0.125, margin: 0, respectGrain: true, stock: {}, quotes: {} };
+        return { kerf: 0.125, margin: 0, respectGrain: true, stock: {}, quotes: {}, meta: {}, staleDays: DEFAULT_STALE_DAYS };
       }
     };
     const save = (s: Settings) => api.storage.set('settings', JSON.stringify({
       version: 2, kerf: s.kerf, margin: s.margin, respectGrain: s.respectGrain, stock: s.stock, ...writeStockQuotes(s.quotes),
+      priceMeta: s.meta, staleDays: s.staleDays,
     }));
 
     const run = async () => {
@@ -377,7 +388,7 @@ const cutlist: AddOn = {
           </div>
           <div class="cut-groups"></div>
           <div class="cut-estimate" aria-live="polite"></div>
-          <p class="muted">Prices are in USD per sheet or board, per board foot, or per linear foot of the purchased stock (board feet = actual thickness × stock width × stock length ÷ 144). They are saved in this browser for each stock size and exclude tax, shipping, labor and hardware. A blank price is unknown, not free.</p>
+          <p class="muted">Prices are in USD per sheet or board, per board foot, or per linear foot of the purchased stock (board feet = actual thickness × stock width × stock length ÷ 144). They are saved in this browser for each stock size, with the date and source, and exclude tax, shipping, labor and hardware. A blank price is unknown, not free. Use Export prices to back up or share your price book, and Import prices to load a supplier quote (CSV). Check-price links only open a store search; Workbench3D never fetches retailer prices.</p>
         </section>`;
 
       const groupsEl = root.querySelector<HTMLElement>('.cut-groups')!;
@@ -387,11 +398,34 @@ const cutlist: AddOn = {
         estimateEl.textContent = estimate.grandTotal === null
           ? `Quoted subtotal ${money(estimate.quotedSubtotal)} — incomplete: ${estimate.missingQuotes} unquoted stock group(s), ${estimate.unplacedParts} unplaced part(s).`
           : `Estimated stock material total: ${money(estimate.grandTotal)} (${estimate.lines.reduce((n, line) => n + line.count, 0)} purchased stock units).`;
+        const stale = groups.filter((g) => {
+          const qk = quoteKeyOf(g);
+          return settings.quotes[qk] && isStale(settings.meta[qk], new Date(), settings.staleDays);
+        }).length;
+        if (stale) estimateEl.textContent += ` ${stale} price(s) older than ${settings.staleDays} days — check before buying.`;
         const els = [...groupsEl.querySelectorAll<HTMLElement>('.cut-group')];
         groups.forEach((g, i) => {
           const costEl = els.find((el) => el.dataset.key === g.key)?.querySelector<HTMLElement>('.cut-cost');
           if (costEl) costEl.textContent = describeCostLine(estimate.lines[i], g.kind);
         });
+      };
+      const priceMetaHtml = (g: StockGroup, qk: string) => {
+        const quote = settings.quotes[qk];
+        const m = settings.meta[qk];
+        const parts = parseQuoteKey(qk) ?? { material: g.label, thickness: 0.75, kind: g.kind, width: g.width, length: g.length };
+        const links = checkPriceLinks(parts, m)
+          .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join(' · ');
+        let status = 'No saved price.';
+        if (quote && m) {
+          const age = priceAgeDays(m);
+          status = `Price from ${esc(m.store ?? 'unspecified source')}, ${esc(m.updated)} (${age} day${age === 1 ? '' : 's'} ago).`;
+        } else if (quote) status = 'Price date unknown.';
+        const stale = quote && isStale(m, new Date(), settings.staleDays);
+        return `<div class="cut-price-meta${stale ? ' stale' : ''}">
+          <span class="muted">${status}</span>${stale ? ` <strong class="warn">Re-check this price.</strong>` : ''}
+          ${quote ? `<button type="button" data-action="price-source" aria-label="Price source for ${esc(g.label)}">Source…</button>` : ''}
+          <span class="muted">Check price: ${links}</span>
+        </div>`;
       };
       const render = () => {
         groupsEl.innerHTML = groups
@@ -418,6 +452,7 @@ const cutlist: AddOn = {
                 <span class="cut-cost"></span>
                 <span class="muted">${n} ${g.kind === 'sheet' ? (n === 1 ? 'sheet' : 'sheets') : n === 1 ? 'board' : 'boards'}, ${avg}% used</span>
               </div>
+              ${priceMetaHtml(g, qk)}
               ${lay.tooBig.map((b) => `<p class="error">${esc(b.name)} (${f(b.length)} × ${f(b.width)}) — ${esc(b.reason)}.</p>`).join('')}
               ${lay.pieces.map((_, pi) => pieceSvg(lay, pi, f)).join('')}
             </div>`;
@@ -492,14 +527,19 @@ const cutlist: AddOn = {
             const price = parseStockPrice(entered);
             if (price === null) {
               delete settings.quotes[qk];
+              delete settings.meta[qk];
               pendingUnits.set(qk, unit);
               if (entered) api.ui.toast('Invalid stock price. Enter USD with up to two decimal places, or leave blank for unknown.', 'error');
             } else {
+              const changed = settings.quotes[qk]?.amount !== price || settings.quotes[qk]?.unit !== unit;
               settings.quotes[qk] = { amount: price, unit };
+              if (changed || !settings.meta[qk]) settings.meta[qk] = { ...settings.meta[qk], updated: isoDay(new Date()) };
               pendingUnits.delete(qk);
             }
             save(settings);
             updateEstimate(); // Don't replace a focused input during blur/change.
+            const metaEl = t.closest<HTMLElement>('.cut-group')?.querySelector<HTMLElement>('.cut-price-meta');
+            if (metaEl) metaEl.outerHTML = priceMetaHtml(g, qk);
             return;
           }
           if (t.name === 'kind') {
@@ -517,8 +557,65 @@ const cutlist: AddOn = {
         queueMicrotask(recompute);
       });
 
+      root.addEventListener('click', async (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action=price-source]');
+        if (!btn) return;
+        e.preventDefault();
+        const g = groups.find((x) => x.key === btn.closest<HTMLElement>('.cut-group')?.dataset.key);
+        if (!g) return;
+        const qk = quoteKeyOf(g);
+        const m = settings.meta[qk];
+        const v = await api.ui.form(`Price source — ${g.label}`, [
+          { name: 'store', label: 'Store or supplier', type: 'text', value: m?.store ?? '' },
+          { name: 'url', label: 'Product or quote link (https)', type: 'text', value: m?.url ?? '' },
+          { name: 'confirm', label: 'Price checked today', type: 'checkbox', value: false },
+        ], 'Save');
+        if (!v) return;
+        const url = safeUrl(v.url);
+        if (String(v.url ?? '').trim() && !url) api.ui.toast('Only https:// links are saved.', 'error');
+        const store = String(v.store ?? '').trim().slice(0, 80);
+        settings.meta[qk] = {
+          updated: v.confirm || !m ? isoDay(new Date()) : m.updated,
+          ...(store ? { store } : {}),
+          ...(url ? { url } : {}),
+        };
+        save(settings);
+        render();
+      });
+
+      const importPrices = async () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.csv,text/csv';
+        const file = await new Promise<File | null>((res) => {
+          input.addEventListener('change', () => res(input.files?.[0] ?? null), { once: true });
+          input.addEventListener('cancel', () => res(null), { once: true });
+          input.click();
+        });
+        if (!file) return;
+        if (file.size > 2_000_000) {
+          api.ui.toast('That file is too large for a price book (2 MB limit).', 'error');
+          return;
+        }
+        const result = importPriceBookCsv(await file.text());
+        const n = Object.keys(result.quotes).length;
+        Object.assign(settings.quotes, result.quotes);
+        Object.assign(settings.meta, result.meta);
+        save(settings);
+        render();
+        api.ui.toast(`Imported ${n} price${n === 1 ? '' : 's'}.${result.errors.length ? ` ${result.errors.length} problem(s): ${result.errors.slice(0, 3).join(' ')}` : ''}`, result.errors.length && !n ? 'error' : 'info');
+      };
+
       for (;;) {
-        const choice = await api.ui.dialog('Cut list', root, ['Close', 'Download CSV', 'Download PDF'], { wide: true });
+        const choice = await api.ui.dialog('Cut list', root, ['Close', 'Import prices…', 'Export prices', 'Download CSV', 'Download PDF'], { wide: true });
+        if (choice === 'Import prices…') {
+          await importPrices();
+          continue;
+        }
+        if (choice === 'Export prices') {
+          api.ui.download('price-book.csv', exportPriceBookCsv(settings.quotes, settings.meta));
+          continue;
+        }
         if (choice === 'Download CSV') {
           const csv = exportCutListCsv(rows, estimate, f);
           api.ui.download('cut-list.csv', csv);
