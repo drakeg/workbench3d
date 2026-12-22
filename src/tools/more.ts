@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { App } from '../app/app';
 import { COLORS } from '../app/viewport';
-import { Axis } from '../app/inference';
+import { Axis, Inference } from '../app/inference';
+import type { Dimension, DimensionRef, Group } from '../core/document';
 import { closestParamOnLine, planeBasis } from '../core/geom';
 import { parseLength } from '../core/units';
 import { CircleTool, axisFromKey, lineColor, planeFromInference } from './draw';
@@ -655,6 +656,27 @@ export class TapeTool implements Tool {
 
 // ---------------------------------------------------------------- Dimension
 
+/** Attach a dimension end to a mesh vertex, so the dimension follows edits (WB-018). */
+function vertexRef(g: Group | undefined, vertex: number): DimensionRef | undefined {
+  if (!g || !Number.isInteger(vertex) || !g.mesh.verts.has(vertex)) return undefined;
+  const p = g.mesh.v(vertex);
+  return { group: g.id, vertex, local: [p.x, p.y, p.z] };
+}
+
+/** A ref for a snapped point: endpoints attach to their vertex, midpoints to their edge. Others float. */
+function refFor(inf: Inference): DimensionRef | undefined {
+  if (!inf.group) return undefined;
+  if (inf.kind === 'endpoint' && inf.vertexId !== undefined) return vertexRef(inf.group, inf.vertexId);
+  if (inf.kind === 'midpoint' && inf.edge) {
+    const [a, b] = inf.edge.key.split(':').map(Number);
+    const m = inf.group.mesh;
+    if (!m.verts.has(a) || !m.verts.has(b)) return undefined;
+    const p = m.v(a).clone().add(m.v(b)).multiplyScalar(0.5);
+    return { group: inf.group.id, edge: [a, b], local: [p.x, p.y, p.z] };
+  }
+  return undefined;
+}
+
 export class DimensionTool implements Tool {
   id = 'dimension';
   name = 'Dimension';
@@ -663,6 +685,8 @@ export class DimensionTool implements Tool {
   vcbLabel = 'Length';
   hint = 'Click two points (or an edge), then move out and click to place the dimension. Double-click an edge to dimension it directly.';
   private a: THREE.Vector3 | null = null;
+  private refA: DimensionRef | undefined;
+  private refB: DimensionRef | undefined;
   private b: THREE.Vector3 | null = null;
   private offset = new THREE.Vector3();
 
@@ -708,7 +732,10 @@ export class DimensionTool implements Tool {
 
   pointerDown(e: ToolEvent, app: App): void {
     if (this.a && this.b) {
-      const d = { id: app.doc.nextItemId++, a: v3(this.a), b: v3(this.b), offset: v3(this.offset) };
+      const d: Dimension = {
+        id: app.doc.nextItemId++, a: v3(this.a), b: v3(this.b), offset: v3(this.offset),
+        ...(this.refA ? { refA: this.refA } : {}), ...(this.refB ? { refB: this.refB } : {}),
+      };
       app.doc.transact('Dimension', () => app.doc.dimensions.push(d));
       this.a = this.b = null;
       app.vp.clearOverlay();
@@ -720,14 +747,20 @@ export class DimensionTool implements Tool {
       if (inf.kind === 'on-edge' && inf.edge) {
         this.a = inf.edge.a.clone();
         this.b = inf.edge.b.clone();
+        const [va, vb] = inf.edge.key.split(':').map(Number);
+        this.refA = vertexRef(inf.group, va);
+        this.refB = vertexRef(inf.group, vb);
         this.offset = new THREE.Vector3();
         return;
       }
       this.a = inf.point.clone();
+      this.refA = refFor(inf);
+      this.refB = undefined;
       return;
     }
     if (inf.point.distanceTo(this.a) < 1e-4) return;
     this.b = inf.point.clone();
+    this.refB = refFor(inf);
     this.offset = new THREE.Vector3();
   }
 

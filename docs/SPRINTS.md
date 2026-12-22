@@ -46,6 +46,7 @@
 **Exit:** sample RV layout loads/saves/reopens, dimensions remain editable, and the workflow is documented.
 
 ## Sprint 05 — Geometry tools
+- WB-040 (5 pts, pulled forward) + WB-018 (8 pts): Room Planner add-on (Insert Room, Edit Room, Add Door, Add Window, Edit Door or Window) and associative dimensions — Dimension tool ends snapped to an endpoint or midpoint attach to that geometry and follow moves/edits; deleted geometry flags the dimension (amber, ⚠) and keeps its last position. **Current:** In Review — room batch PR; 11 unit tests, 6 browser smoke checks. Native Mac parity pending; live drags update dimensions on release.
 - WB-039 (3 pts, pulled forward): price book for the cut-list estimate — each saved price keeps its store, https link and date; prices older than 60 days are flagged; CSV import/export of the price book; Home Depot / Lowe's search links. **Current:** Done — [PR #98](https://github.com/drakeg/workbench3d/pull/98) merged; unit tests and browser smoke cover date, links, export and import. No retailer data is fetched (no official pricing APIs; scraping avoided).
 - WB-007 (5 pts): minimal Follow Me sweep over a defined path, with geometry and undo tests.
 - WB-010 (3 pts): 3-point arc tool with typed dimensions and keyboard handling.

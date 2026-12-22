@@ -1249,3 +1249,9 @@ table.cutlist.compact td {
   gap: 8px;
   justify-content: flex-end;
 }
+
+.dim-label.detached {
+  color: #b26a00;
+  border-color: #b26a00;
+  font-style: italic;
+}

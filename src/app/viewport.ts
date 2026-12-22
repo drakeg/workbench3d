@@ -66,7 +66,7 @@ export interface RenderState {
   hoverGroup?: number | null;
   xray: boolean;
   guides?: { point: THREE.Vector3; dir?: THREE.Vector3; id: number }[];
-  dimensions?: { a: THREE.Vector3; b: THREE.Vector3; offset: THREE.Vector3; id: number; text: string }[];
+  dimensions?: { a: THREE.Vector3; b: THREE.Vector3; offset: THREE.Vector3; id: number; text: string; detached?: boolean }[];
   /** Active section plane: geometry on its positive side is cut away. */
   section?: { point: THREE.Vector3; normal: THREE.Vector3 } | null;
   /** Inactive section planes, drawn as outlines. */
@@ -516,8 +516,9 @@ export class Viewport {
       const tick = new THREE.Vector3().crossVectors(along, d.offset.clone().normalize()).add(along).normalize().multiplyScalar(0.5);
       for (const p of [a2, b2]) arr.push(p.x - tick.x, p.y - tick.y, p.z - tick.z, p.x + tick.x, p.y + tick.y, p.z + tick.z);
       const el = document.createElement('div');
-      el.className = `dim-label${sel.has(d.id) ? ' selected' : ''}`;
+      el.className = `dim-label${sel.has(d.id) ? ' selected' : ''}${d.detached ? ' detached' : ''}`;
       el.textContent = d.text;
+      if (d.detached) el.title = 'The geometry this dimension measured was deleted or changed; it no longer updates.';
       el.dataset.id = String(d.id);
       this.labelLayer.append(el);
       this.labels.push({ el, pos: a2.clone().add(b2).multiplyScalar(0.5) });

@@ -11,6 +11,7 @@ This is the actionable companion to [ROADMAP.md](../ROADMAP.md) and [SPRINTS.md]
 | WB-005 | P2 | 3 | Done (PR #40); explicit price units increment in review (PR #TBD); Mac parity pending | Cut-list estimate accepts stock prices and displays calculated cost totals | Cut-list layout |
 | WB-006 | P2 | 5 | In Review (PR #96) | RV floor plan starter templates plus commonly used appliance shapes and editable dimensions | Add-on API |
 | WB-039 | P2 | 3 | Done (PR #98) | Price book: source and date for each saved stock price, stale-price warnings, CSV import/export, check-price search links; no retailer scraping | WB-005 |
+| WB-040 | P2 | 5 | In Review (room batch PR) | Room Planner: rooms with wall thickness and a floor, door/window openings cut through walls, all set and edited by typed dimensions; save/reopen and undo | Add-on API, WB-018 |
 | WB-007 | P2 | 5 | Proposed | Follow Me sweep can construct a simple profile along a path; test closed solids and undo | Geometry engine |
 | WB-008 | P2 | 3 | Done (PR #32) | Save/open round-trip tests and import failure reporting protect user files | Serialization fixtures |
 | WB-009 | P3 | 3 | Proposed | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |
@@ -33,7 +34,7 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 | ID | Priority | Points | Status | User outcome / acceptance | Dependency |
 |---|---|---:|---|---|---|
 | WB-017 | P1 | 5 | In Review (first increment) | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
-| WB-018 | P1 | 8 | Proposed | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
+| WB-018 | P1 | 8 | In Review (room batch PR) | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
 | WB-019 | P1 | 3 | In progress (PR #49 merged; CSV/PDF export fixture PR pending; native parity remains) | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
 | WB-020 | P1 | 5 | In Review (PRs #81, #87 merged; Scale-tool selection in review) | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
 | WB-021 | P1 | 5 | Done (PR #74; Mac Outliner drag in PR #76) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
