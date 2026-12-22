@@ -45,6 +45,7 @@
 **Exit:** sample RV layout loads/saves/reopens, dimensions remain editable, and the workflow is documented.
 
 ## Sprint 05 — Geometry tools
+- WB-039 (3 pts, pulled forward): price book for the cut-list estimate — each saved price keeps its store, https link and date; prices older than 60 days are flagged; CSV import/export of the price book; Home Depot / Lowe's search links. **Current:** In Review — price book PR; unit tests and browser smoke cover date, links, export and import. No retailer data is fetched (no official pricing APIs; scraping avoided).
 - WB-007 (5 pts): minimal Follow Me sweep over a defined path, with geometry and undo tests.
 - WB-010 (3 pts): 3-point arc tool with typed dimensions and keyboard handling.
 **Exit:** demonstrated use cases produce stable geometry, correct saving and undo.

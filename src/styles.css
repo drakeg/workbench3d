@@ -805,6 +805,21 @@ table.shortcuts td:last-child {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+.cut-price-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 6px;
+  font-size: 12px;
+}
+.cut-price-meta.stale .warn {
+  color: #b26a00;
+}
+.cut-price-meta button {
+  font-size: 12px;
+  padding: 1px 8px;
+}
 .cut-group .error {
   color: #c62828;
   margin: 4px 0;
