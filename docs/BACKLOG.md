@@ -14,9 +14,9 @@ This is the actionable companion to [ROADMAP.md](../ROADMAP.md) and [SPRINTS.md]
 | WB-040 | P2 | 5 | Done (PR #99); Mac parity pending | Room Planner: rooms with wall thickness and a floor, door/window openings cut through walls, all set and edited by typed dimensions; save/reopen and undo | Add-on API, WB-018 |
 | WB-007 | P2 | 5 | Done (PR #100); Mac parity pending | Follow Me sweep can construct a simple profile along a path; test closed solids and undo | Geometry engine |
 | WB-008 | P2 | 3 | Done (PR #32) | Save/open round-trip tests and import failure reporting protect user files | Serialization fixtures |
-| WB-009 | P3 | 3 | In Review (Sprint 06 PR); Mac parity pending | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |
+| WB-009 | P3 | 3 | In Review (PR #101); Mac parity pending | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |
 | WB-010 | P3 | 3 | Done (PR #100); Mac parity pending | 3-point arc tool with exact measurements and undo | Draw tool framework |
-| WB-011 | P2 | 5 | In Review (Sprint 06 PR); Mac parity pending | DXF/SVG vector export suitable for CNC/laser, with unit and scale checks | Geometry export |
+| WB-011 | P2 | 5 | In Review (PR #101); Mac parity pending | DXF/SVG vector export suitable for CNC/laser, with unit and scale checks | Geometry export |
 | WB-013 | P2 | 2 | Done (PR #34) | Verify README technology/workflow/release/community badges, link sources, document conventions, and check them in CI | Root README; CI |
 | WB-014 | P1 | 3 | Done (PR #37) | Supply LAN-accessible Docker browser testing, verify container response in CI and preserve default web hosting | Docker Compose, CI |
 | WB-015 | P2 | 2 | Done (PR #37) | Adopt security disclosure, central standards and evidence-based SMB validation workflow | SECURITY, AGENTS, commercialization |
