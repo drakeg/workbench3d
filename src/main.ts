@@ -3,7 +3,8 @@ import { App } from './app/app';
 import { registerCommands, restoreAutosave } from './app/commands';
 import { CircleTool, LineTool, RectangleTool } from './tools/draw';
 import { MoveTool, OrbitTool, PanTool, PushPullTool, RotateTool, ZoomTool } from './tools/modify';
-import { ArcTool, DimensionTool, OffsetTool, PolygonTool, ScaleTool, SectionTool, TapeTool } from './tools/more';
+import { FollowMeTool } from './tools/followMe';
+import { Arc3Tool, ArcTool, DimensionTool, OffsetTool, PolygonTool, ScaleTool, SectionTool, TapeTool } from './tools/more';
 import { EraserTool, PaintTool, SelectTool } from './tools/select';
 import { AddOnManager } from './plugins/api';
 import { TOOL_MENUS, UI } from './ui/ui';
@@ -70,9 +71,11 @@ async function boot() {
     new LineTool(),
     new RectangleTool(),
     new ArcTool(),
+    new Arc3Tool(),
     new CircleTool(),
     new PolygonTool(),
     new PushPullTool(),
+    new FollowMeTool(),
     new OffsetTool(),
     new MoveTool(),
     new RotateTool(),

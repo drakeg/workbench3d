@@ -3,7 +3,7 @@ import type { App } from '../app/app';
 import { COLORS } from '../app/viewport';
 import { Axis, Inference } from '../app/inference';
 import type { Dimension, DimensionRef, Group } from '../core/document';
-import { closestParamOnLine, planeBasis } from '../core/geom';
+import { arcThrough, circleThrough, closestParamOnLine, planeBasis } from '../core/geom';
 import { parseLength } from '../core/units';
 import { CircleTool, axisFromKey, lineColor, planeFromInference } from './draw';
 import { icons } from './icons';
@@ -44,10 +44,12 @@ export class ArcTool implements Tool {
   private b: THREE.Vector3 | null = null;
   private n = new THREE.Vector3(0, 0, 1);
   private bulge = 0;
+  /** Where the end would go while the chord is being drawn. */
+  private end: THREE.Vector3 | null = null;
   private lock: Axis | null = null;
 
   activate(): void {
-    this.a = this.b = null;
+    this.a = this.b = this.end = null;
   }
 
   /** Points along the arc from a to b with signed bulge (sagitta) s. */
@@ -77,6 +79,7 @@ export class ArcTool implements Tool {
     if (!this.b) {
       const inf = app.infer(e, { from: this.a, lockAxis: this.lock, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(this.n, this.a) });
       app.showInference(inf);
+      this.end = inf.point.clone();
       app.vp.clearOverlay();
       app.vp.overlayLines(segs([this.a, inf.point]), lineColor(this.a, inf.point), 2);
       app.setVCB(app.fmt(this.a.distanceTo(inf.point)), 'Length');
@@ -141,8 +144,12 @@ export class ArcTool implements Tool {
     const v = parseLength(text, app.doc.units);
     if (v === null) return false;
     if (this.a && !this.b) {
-      // typed chord length along the current direction is not known yet; ignore
-      return false;
+      const end = this.end && alongTo(this.a, this.end, v);
+      if (!end) return false;
+      this.b = end;
+      this.bulge = 0;
+      app.setVCB('', 'Bulge');
+      return true;
     }
     if (!this.b) return false;
     this.bulge = (Math.sign(this.bulge) || 1) * v;
@@ -154,6 +161,143 @@ export class ArcTool implements Tool {
     if (!this.a) return app.escapeDefault();
     this.a = this.b = null;
     app.vp.clearOverlay();
+  }
+}
+
+/** The point `len` from `from`, toward `to`. Null if there is no direction or no length. */
+function alongTo(from: THREE.Vector3, to: THREE.Vector3, len: number): THREE.Vector3 | null {
+  const dir = to.clone().sub(from);
+  if (dir.lengthSq() < 1e-12 || len <= 0) return null;
+  return from.clone().add(dir.normalize().multiplyScalar(len));
+}
+
+// ---------------------------------------------------------------- 3-point arc
+
+/** An arc from a start point, through a second point, to an end point (WB-010). */
+export class Arc3Tool implements Tool {
+  id = 'arc3';
+  name = '3-Point Arc';
+  icon = icons.arc3;
+  vcbLabel = 'Length';
+  hint = 'Click the start, a point the arc passes through, then the end. Type a distance from the last point, "12r" for the radius, or "12s" for the number of segments.';
+  segments = 12;
+  private a: THREE.Vector3 | null = null;
+  private b: THREE.Vector3 | null = null;
+  private cur: THREE.Vector3 | null = null;
+  private n = new THREE.Vector3(0, 0, 1);
+  private lock: Axis | null = null;
+
+  activate(): void {
+    this.reset();
+  }
+
+  private reset(): void {
+    this.a = this.b = this.cur = null;
+    this.lock = null;
+  }
+
+  private inferNext(e: ToolEvent, app: App): Inference {
+    if (!this.a) return app.infer(e);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(this.n, this.a);
+    return app.infer(e, { from: this.b ?? this.a, plane, lockAxis: this.lock });
+  }
+
+  pointerMove(e: ToolEvent, app: App): void {
+    const inf = this.inferNext(e, app);
+    app.showInference(inf);
+    this.cur = inf.point.clone();
+    this.preview(app);
+  }
+
+  private preview(app: App): void {
+    app.vp.clearOverlay();
+    if (!this.a || !this.cur) return;
+    const from = this.b ?? this.a;
+    const arc = this.b && arcThrough(this.a, this.b, this.cur, this.segments);
+    if (arc) app.vp.overlayLines(segs(arc), COLORS.ink, 2.2);
+    else app.vp.overlayLines(segs([this.a, ...(this.b ? [this.b] : []), this.cur]), lineColor(from, this.cur), 2, true);
+    app.setVCB(app.fmt(from.distanceTo(this.cur)), 'Length');
+    const circle = this.b && circleThrough(this.a, this.b, this.cur);
+    app.setHint(circle ? `Radius ${app.fmt(circle.radius)}. Click the end point, or type "12r" to set the radius.` : this.hint);
+  }
+
+  pointerDown(e: ToolEvent, app: App): void {
+    const inf = this.inferNext(e, app);
+    if (!this.a) this.n = planeFromInference(inf, this.lock);
+    this.addPoint(inf.point.clone(), app);
+  }
+
+  private addPoint(p: THREE.Vector3, app: App): boolean {
+    const last = this.b ?? this.a;
+    if (last && last.distanceTo(p) < 1e-4) return false;
+    if (!this.a) this.a = p;
+    else if (!this.b) this.b = p;
+    else {
+      const pts = arcThrough(this.a, this.b, p, this.segments);
+      if (!pts || p.distanceTo(this.a) < 1e-4) {
+        app.toast('Those three points don\'t make an arc. Move the end point off the line.');
+        return false;
+      }
+      app.doc.transact('3-Point Arc', () => addChain(app, pts));
+      this.finish(app);
+      return true;
+    }
+    this.lock = null;
+    this.cur = null;
+    app.vp.clearOverlay();
+    app.setVCB('', 'Length');
+    return true;
+  }
+
+  private finish(app: App): void {
+    this.reset();
+    app.vp.clearOverlay();
+    app.setVCB('', 'Length');
+    app.setHint(this.hint);
+  }
+
+  /** The end point toward the cursor on the circle of radius r through the first two points. */
+  private endForRadius(r: number): THREE.Vector3 | null {
+    if (!this.a || !this.b || !this.cur) return null;
+    const chord = this.b.clone().sub(this.a);
+    const half = chord.length() / 2;
+    if (r < half) return null;
+    const perp = new THREE.Vector3().crossVectors(this.n, chord).normalize();
+    const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
+    const h = Math.sqrt(Math.max(0, r * r - half * half));
+    // past b, the arc curves toward the side of the a→b line the cursor is on
+    const side = Math.sign(this.cur.clone().sub(this.b).dot(perp)) || 1;
+    const center = mid.add(perp.multiplyScalar(side * h));
+    return alongTo(center, this.cur, r);
+  }
+
+  keyDown(e: KeyboardEvent): boolean {
+    const a = axisFromKey(e, this.lock);
+    if (a === undefined) return false;
+    this.lock = a;
+    return true;
+  }
+
+  vcb(text: string, app: App): boolean {
+    const t = text.trim();
+    const sides = t.match(/^(\d+)\s*s$/i);
+    if (sides) {
+      this.segments = Math.max(2, Math.min(180, parseInt(sides[1], 10)));
+      this.preview(app);
+      return true;
+    }
+    const from = this.b ?? this.a;
+    if (!from || !this.cur) return false;
+    const radius = t.match(/^(.*\S)\s*r$/i);
+    const v = parseLength(radius ? radius[1] : t, app.doc.units);
+    if (v === null || v <= 0) return false;
+    const p = radius ? this.endForRadius(v) : alongTo(from, this.cur, v);
+    return !!p && this.addPoint(p, app);
+  }
+
+  cancel(app: App): void {
+    if (!this.a) return app.escapeDefault();
+    this.finish(app);
   }
 }
 

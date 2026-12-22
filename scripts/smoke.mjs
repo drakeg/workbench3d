@@ -988,5 +988,142 @@ await page.evaluate(() => window.workbench.vp.zoomExtents?.(window.workbench.mod
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/rv-floor-plan.png` });
 
+// WB-010: 3-point arc with a typed radius, then WB-007: sweep a profile along it.
+await reset();
+const clickAt = async (...w) => {
+  const [x, y] = await proj(...w);
+  await page.mouse.move(x - 5, y - 5);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.waitForTimeout(40);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(40);
+};
+const hoverAt = async (...w) => {
+  const [x, y] = await proj(...w);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.waitForTimeout(40);
+};
+await page.evaluate(() => window.workbench.setTool('arc3'));
+await clickAt(0, 0, 0);
+await hoverAt(6, 0, 0);
+await page.keyboard.type('6');
+await page.keyboard.press('Enter');
+await hoverAt(9, 4, 0);
+await page.screenshot({ path: `${out}/arc3.png` });
+await page.keyboard.type('5r');
+await page.keyboard.press('Enter');
+const arc3 = await page.evaluate(() => {
+  const wb = window.workbench;
+  const vs = [...wb.doc.root.mesh.verts.values()];
+  return { edges: wb.doc.root.mesh.lines.size, off: Math.max(...vs.map((p) => Math.abs(Math.hypot(p.x - 3, p.y - 4) - 5))), undo: wb.doc.undoLabel() };
+});
+check('3-point arc with a typed length and radius', arc3.edges === 12 && arc3.off < 1e-5 && arc3.undo === '3-Point Arc', arc3);
+
+await reset();
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const V = wb.vp.target.constructor;
+  wb.doc.transact('Setup', () => {
+    const m = wb.doc.root.mesh;
+    const ids = [[0, 0, 0], [0, 30, 0], [30, 30, 0]].map((p) => m.vertexAt(new V(...p)));
+    m.addLine(ids[0], ids[1]);
+    m.addLine(ids[1], ids[2]);
+    m.addPolygon([[-3, 0, 0], [3, 0, 0], [3, 0, 6], [-3, 0, 6]].map((p) => new V(...p)));
+  });
+  wb.vp.setStandardView('iso', wb.modelBounds());
+  wb.setTool('followme');
+});
+await settleFrames();
+await clickAt(1, 0, 4);
+await hoverAt(22, 30, 0);
+await page.screenshot({ path: `${out}/follow-me-preview.png` });
+await clickAt(22, 30, 0);
+const swept = async () => ({ ...(await state()), volume: await volume(), undo: await page.evaluate(() => window.workbench.doc.undoLabel()) });
+let fm = await swept();
+check('Follow Me sweeps a profile along a two-edge path', fm.groups === 1 && fm.faces === 10 && Math.abs(Math.abs(fm.volume) - 36 * 60) < 0.5 && fm.undo === 'Follow Me', fm);
+await settleFrames();
+await page.screenshot({ path: `${out}/follow-me.png` });
+await page.evaluate(() => window.workbench.doc.undo());
+fm = await swept();
+check('undo Follow Me brings the profile back', fm.groups === 0 && fm.faces === 1, fm);
+
+// Follow Me around a preselected face
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const V = wb.vp.target.constructor;
+  wb.doc.clear();
+  const base = wb.doc.transact('Setup', () => {
+    const m = wb.doc.root.mesh;
+    const f = m.addPolygon([[0, 0, 0], [40, 0, 0], [40, 24, 0], [0, 24, 0]].map((p) => new V(...p)));
+    m.addPolygon([[20, 0, 0], [20, -4, 0], [20, -4, 5], [20, 0, 5]].map((p) => new V(...p)));
+    return f.id;
+  });
+  wb.vp.setStandardView('iso', wb.modelBounds());
+  wb.setSelection({ faces: [base] });
+  wb.setTool('followme');
+});
+await settleFrames();
+await clickAt(20, -2, 3);
+fm = await swept();
+check('Follow Me goes around a selected face', fm.groups === 1 && Math.abs(Math.abs(fm.volume) - (48 * 32 - 40 * 24) * 5) < 0.5, fm);
+
+// Live dimensions: the label changes during the drag, and Escape puts it back.
+await reset();
+await makeBox(20, 20, 4);
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const m = wb.doc.root.mesh;
+  const V = wb.vp.target.constructor;
+  const ref = (x, y, z) => ({ group: 0, vertex: m.findVertex(new V(x, y, z)), local: [x, y, z] });
+  wb.doc.transact('Dimension', () => wb.doc.dimensions.push({ id: wb.doc.nextItemId++, a: [20, 0, 0], b: [20, 0, 4], offset: [4, 0, 0], refA: ref(20, 0, 0), refB: ref(20, 0, 4) }));
+});
+const dimState = () => page.evaluate(() => {
+  const d = window.workbench.doc.dimensions[0];
+  return { len: +Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1], d.b[2] - d.a[2]).toFixed(4), label: document.querySelector('.dim-label')?.textContent, detached: !!d.detached };
+});
+const dim0 = await dimState();
+await page.keyboard.press('p');
+await clickAt(10, 10, 4);
+{
+  const [x, y] = await proj(10, 10, 4);
+  await page.mouse.move(x, y - 70, { steps: 5 });
+  await settleFrames();
+}
+const dim1 = await dimState();
+await page.keyboard.press('Escape');
+await settleFrames();
+const dim2 = await dimState();
+check('attached dimension updates while dragging and reverts on Escape',
+  dim0.len === 4 && dim1.len > 4.5 && dim1.label !== dim0.label && !dim1.detached && dim2.len === 4 && dim2.label === dim0.label, { dim0, dim1, dim2 });
+
+// A dimension on another copy of a component follows an edit made in the first copy.
+const compDim = await page.evaluate(() => {
+  const wb = window.workbench;
+  const V = wb.vp.target.constructor;
+  wb.doc.clear();
+  const [A, B] = wb.doc.transact('Setup', () => {
+    const part = wb.doc.newGroup('Part');
+    const inner = wb.doc.newGroup('Inner');
+    part.add(inner);
+    inner.mesh.addPolygon([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]].map((p) => new V(...p)));
+    wb.doc.root.add(part);
+    const id = wb.doc.nextItemId++;
+    wb.doc.components.push({ id, name: 'Part' });
+    part.componentId = id;
+    const copy = wb.doc.duplicateGroup(part);
+    copy.matrix.makeTranslation(30, 0, 0);
+    return [part, copy];
+  });
+  const bi = B.children[0];
+  const ref = (x) => ({ group: bi.id, vertex: bi.mesh.findVertex(new V(x, 0, 0)), local: [x, 0, 0] });
+  wb.doc.transact('Dimension', () => wb.doc.dimensions.push({ id: wb.doc.nextItemId++, a: [30, 0, 0], b: [40, 0, 0], offset: [0, -4, 0], refA: ref(0), refB: ref(10) }));
+  wb.enterGroup(A.id);
+  wb.enterGroup(A.children[0].id);
+  wb.doc.transact('Stretch', () => { for (const p of wb.context.mesh.verts.values()) if (p.x === 10) p.x = 16; });
+  const d = wb.doc.dimensions[0];
+  return { len: d.b[0] - d.a[0], detached: !!d.detached };
+});
+check('dimension on a component copy follows edits to the original', compDim.len === 16 && !compDim.detached, compDim);
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

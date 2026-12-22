@@ -17,9 +17,9 @@ Long-term capabilities and rough priorities, open to discussion in issues. The a
 - ✅ Groups, nested editing, explode, hide; move/rotate copies and arrays
 - ✅ **Components**: reusable definitions; edit one, all copies update (doors, drawers, studs)
 - ✅ **Scale** tool and **Offset** tool
-- [ ] **Follow Me** (sweep a profile along a path: trim, mouldings, handrails, bent tube)
-- ✅ 2-point arc and polygons
-- [ ] 3-point arc, pie, freehand
+- ✅ **Follow Me** (sweep a profile along a path: trim, mouldings, handrails, bent tube, turned shapes)
+- ✅ 2-point arc, 3-point arc and polygons
+- [ ] Pie, freehand
 - [ ] Intersect faces / solid tools (union, subtract) for joinery and cope cuts
 - ✅ "From point" inference, parallel/perpendicular inference, Shift lock
 - [ ] Inference along face normals, tangents to arcs

@@ -91,3 +91,41 @@ export function closestParamOnLine(p: Vector3, d: Vector3, q: Vector3, e: Vector
   if (Math.abs(den) < 1e-12) return 0;
   return (b * f - c * dd) / den;
 }
+
+/** The circle through three points, or null if they are (nearly) in a line. */
+export function circleThrough(a: Vector3, b: Vector3, c: Vector3): { center: Vector3; radius: number; normal: Vector3 } | null {
+  const ab = b.clone().sub(a);
+  const ac = c.clone().sub(a);
+  const n = ab.clone().cross(ac);
+  const n2 = n.lengthSq();
+  if (n2 <= 1e-12 * ab.lengthSq() * ac.lengthSq() || n2 === 0) return null;
+  const toCenter = n.clone().cross(ab).multiplyScalar(ac.lengthSq()).add(ac.clone().cross(n).multiplyScalar(ab.lengthSq())).divideScalar(2 * n2);
+  return { center: a.clone().add(toCenter), radius: toCenter.length(), normal: n.divideScalar(Math.sqrt(n2)) };
+}
+
+/**
+ * Points along the arc that starts at a, passes exactly through b and ends at c.
+ * Returns null if the points are in a line.
+ */
+export function arcThrough(a: Vector3, b: Vector3, c: Vector3, segments: number): Vector3[] | null {
+  const circle = circleThrough(a, b, c);
+  if (!circle || segments < 2) return null;
+  const { center, normal } = circle;
+  const va = a.clone().sub(center);
+  const angleTo = (p: Vector3) => {
+    const vp = p.clone().sub(center);
+    const t = Math.atan2(normal.dot(va.clone().cross(vp)), va.dot(vp));
+    return t < 0 ? t + Math.PI * 2 : t;
+  };
+  // the normal comes from a→b→c, so going counter-clockwise around it always passes b first
+  const tb = angleTo(b);
+  const tc = angleTo(c);
+  const first = Math.max(1, Math.min(segments - 1, Math.round((segments * tb) / tc)));
+  const at = (t: number) => va.clone().applyAxisAngle(normal, t).add(center);
+  const out = [a.clone()];
+  for (let i = 1; i < first; i++) out.push(at((tb * i) / first));
+  out.push(b.clone());
+  for (let i = 1; i < segments - first; i++) out.push(at(tb + ((tc - tb) * i) / (segments - first)));
+  out.push(c.clone());
+  return out;
+}

@@ -80,6 +80,8 @@ export class App {
 
     this.doc.onChange(() => {
       this.syncComponents();
+      // syncing can move geometry in other copies after the change was committed
+      this.doc.refreshDimensions();
       this.pruneSelection();
       this.refresh();
       this.emit('change');
@@ -389,6 +391,7 @@ export class App {
         this.doc.restore(tx.snapshot);
         fn();
         this.syncComponents();
+        this.doc.refreshDimensions(); // attached dimensions follow the drag, not just the release
         applied = true;
         this.pruneSelection();
         this.refresh();

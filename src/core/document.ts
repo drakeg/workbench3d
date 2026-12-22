@@ -577,16 +577,18 @@ export class WorkbenchDocument {
     for (const other of this.instances(source.componentId)) {
       if (other === source || isAncestor(other, source) || isAncestor(source, other)) continue;
       other.mesh = Mesh.fromJSON(meshJSON);
-      for (const c of [...other.children]) other.remove(c);
-      for (const k of kids) {
+      const old = [...other.children];
+      for (const c of old) other.remove(c);
+      kids.forEach((k, i) => {
         const copy = structuredClone(k);
-        const reId = (x: GroupJSON) => {
-          x.id = this.nextGroupId++;
-          x.children.forEach(reId);
+        // Matching nested parts keep their ids, so dimensions attached to them stay attached.
+        const reId = (x: GroupJSON, was?: Group) => {
+          x.id = was ? was.id : this.nextGroupId++;
+          x.children.forEach((c, j) => reId(c, was?.children[j]));
         };
-        reId(copy);
+        reId(copy, old[i]);
         other.add(Group.fromJSON(copy));
-      }
+      });
     }
   }
 

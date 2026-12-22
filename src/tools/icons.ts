@@ -18,6 +18,8 @@ export const icons = {
   zoom: svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M8 10.5h5M10.5 8v5"/>'),
   extents: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8.5" y="8.5" width="7" height="7"/>'),
   arc: svg('<path d="M4 18C4 9 20 9 20 18"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="18" r="1.5" fill="currentColor"/>'),
+  arc3: svg('<path d="M4 18C4 9 20 9 20 18"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="12" cy="11.2" r="1.5" fill="currentColor"/><circle cx="20" cy="18" r="1.5" fill="currentColor"/>'),
+  followme: svg('<path d="M4 20V13a7 7 0 0 1 7-7h6"/><path d="M14.5 3.5L17 6l-2.5 2.5"/><rect x="2" y="17.5" width="8" height="4" rx="0.5"/><path d="M8.5 17.5V13a2.5 2.5 0 0 1 2.5-2.5h9" opacity=".5"/>'),
   polygon: svg('<path d="M12 3l8 5.8-3 9.2H7L4 8.8z"/>'),
   offset: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="0.5"/><rect x="7.5" y="8.5" width="9" height="7" rx="0.5" stroke-dasharray="2 1.6"/>'),
   scale: svg('<rect x="3.5" y="9.5" width="11" height="11"/><path d="M9 4h11v11" stroke-dasharray="2 1.6"/><path d="M13 11l7-7M15.5 4H20v4.5"/>'),
