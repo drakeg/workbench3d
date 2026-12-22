@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
-import { Mesh, MeshJSON } from './mesh';
+import { Mesh, MeshJSON, edgeKey } from './mesh';
 import { UnitSettings, defaultUnits } from './units';
 import { guardSupportedProjectFields } from './fileCompatibility';
 
@@ -40,12 +40,40 @@ export interface Guide {
   point: V3;
   dir?: V3;
 }
-/** A linear dimension between two world points, drawn offset by `offset`. */
+/**
+ * Where a dimension end is attached (WB-018): a vertex of a group's mesh, or the midpoint of an
+ * edge between two vertices. `local` is the last known position in the group's own frame, used to
+ * re-find the point if the vertex id changes.
+ */
+export type DimensionRef =
+  | { group: number; vertex: number; local: V3 }
+  | { group: number; edge: [number, number]; local: V3 };
+
+const isV3 = (v: unknown): v is V3 => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+export function validDimensionRef(r: unknown): r is DimensionRef {
+  if (typeof r !== 'object' || r === null) return false;
+  const o = r as Record<string, unknown>;
+  if (!isId(o.group) || !isV3(o.local)) return false;
+  const keys = Object.keys(o).sort().join(',');
+  if (keys === 'group,local,vertex') return isId(o.vertex);
+  if (keys === 'edge,group,local') return Array.isArray(o.edge) && o.edge.length === 2 && o.edge.every(isId);
+  return false;
+}
+
+/**
+ * A linear dimension between two world points, drawn offset by `offset`.
+ * With refs, a and b follow the geometry they measure; `detached` is set when a ref's geometry
+ * is gone (the dimension then keeps its last position). Older files without refs load unchanged.
+ */
 export interface Dimension {
   id: number;
   a: V3;
   b: V3;
   offset: V3;
+  refA?: DimensionRef;
+  refB?: DimensionRef;
+  detached?: boolean;
 }
 export interface Tag {
   name: string;
@@ -200,11 +228,56 @@ export class WorkbenchDocument {
     return new Group(this.nextGroupId++, name);
   }
 
+  /** Resolve a dimension ref to a world point, or null if its geometry is gone. Updates the ref. */
+  private resolveRef(ref: DimensionRef): V3 | null {
+    const g = this.findGroup(ref.group);
+    if (!g) return null;
+    const m = g.mesh;
+    let local: Vector3 | null = null;
+    if ('vertex' in ref) {
+      if (!m.verts.has(ref.vertex)) {
+        const found = m.findVertex(new Vector3(...ref.local));
+        if (found === undefined) return null;
+        ref.vertex = found;
+      }
+      local = m.v(ref.vertex).clone();
+    } else {
+      const [a, b] = ref.edge;
+      if (!m.verts.has(a) || !m.verts.has(b) || !m.edgeUsed(edgeKey(a, b))) return null;
+      local = m.v(a).clone().add(m.v(b)).multiplyScalar(0.5);
+    }
+    ref.local = [local.x, local.y, local.z];
+    const w = local.applyMatrix4(g.worldMatrix());
+    return [w.x, w.y, w.z];
+  }
+
+  /**
+   * Move attached dimensions to the geometry they measure, and flag those whose geometry is gone.
+   * Runs at the end of every committed change, so the result is part of the undo snapshot.
+   */
+  refreshDimensions(): void {
+    for (const d of this.dimensions) {
+      if (!d.refA && !d.refB) continue;
+      let lost = false;
+      for (const end of ['A', 'B'] as const) {
+        const ref = end === 'A' ? d.refA : d.refB;
+        if (!ref) continue;
+        const p = this.resolveRef(ref);
+        if (!p) lost = true;
+        else if (end === 'A') d.a = p;
+        else d.b = p;
+      }
+      if (lost) d.detached = true;
+      else delete d.detached;
+    }
+  }
+
   /** Run fn as one undoable step. Throwing inside fn rolls the change back. */
   transact<T>(label: string, fn: () => T): T {
     const before = this.serialize();
     try {
       const result = fn();
+      this.refreshDimensions();
       this.undoStack.push({ label, state: before });
       if (this.undoStack.length > 200) this.undoStack.shift();
       this.redoStack = [];
@@ -223,6 +296,7 @@ export class WorkbenchDocument {
     return {
       snapshot,
       commit: () => {
+        this.refreshDimensions();
         this.undoStack.push({ label, state: snapshot });
         this.redoStack = [];
         this.dirty = true;
@@ -309,7 +383,12 @@ export class WorkbenchDocument {
     }
     const nextUnits = { ...defaultUnits, ...j.units };
     const nextGuides = j.guides ? structuredClone(j.guides) : [];
-    const nextDimensions = j.dimensions ? structuredClone(j.dimensions) : [];
+    const nextDimensions = (j.dimensions ? structuredClone(j.dimensions) : []).map((d) => {
+      // A malformed attachment is dropped (the dimension keeps its saved points) rather than failing the file.
+      for (const k of ['refA', 'refB'] as const) if (d[k] !== undefined && !validDimensionRef(d[k])) delete d[k];
+      if (d.detached !== undefined && d.detached !== true) delete d.detached;
+      return d;
+    });
     const nextTags = j.tags ? structuredClone(j.tags) : [];
     const nextScenes = j.scenes ? structuredClone(j.scenes) : [];
     const nextSections = j.sections ? structuredClone(j.sections) : [];

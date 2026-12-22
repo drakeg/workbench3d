@@ -890,6 +890,69 @@ await page.evaluate(() => window.workbench.vp.zoomExtents?.(window.workbench.mod
 await page.waitForTimeout(200);
 await page.screenshot({ path: `${out}/cabinet-run-model.png` });
 
+// Room Planner + WB-018: insert a room, add a door, dimension a wall with the Dimension tool,
+// resize the room and check the dimension follows; delete the wall and check it is flagged.
+await reset();
+await page.evaluate(() => window.workbench.runCommand('room-planner.insert-room'));
+await page.waitForSelector('.modal form');
+await page.click('.modal-footer button.primary');
+await page.waitForFunction(() => window.workbench.doc.root.children[0]?.children.length === 5);
+const roomInfo = await page.evaluate(() => {
+  const room = window.workbench.doc.root.children[0];
+  return room.children.map((g) => g.name);
+});
+check('room inserts a floor and four walls', ['Floor', 'South wall', 'East wall', 'North wall', 'West wall'].every((n) => roomInfo.includes(n)), roomInfo);
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const south = wb.doc.root.children[0].children.find((g) => g.name === 'South wall');
+  wb.setSelection({ groups: [south.id] });
+  wb.runCommand('room-planner.add-door');
+});
+await page.waitForSelector('.modal form');
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(150);
+const doorCount = await page.evaluate(() => window.workbench.doc.root.children[0].children.find((g) => g.name === 'South wall').attributes.roomWall.openings.length);
+check('door is added to the selected wall', doorCount === 1, doorCount);
+await page.evaluate(() => { const wb = window.workbench; wb.setSelection({ groups: [] }); wb.vp.setStandardView('iso', wb.modelBounds()); wb.setTool('dimension'); });
+await settleFrames();
+for (const [x, y, z] of [[-4.5, 0, 96], [148.5, 0, 96]]) {
+  const [px, py] = await proj(x, y, z);
+  await page.mouse.move(px, py);
+  await page.waitForTimeout(60);
+  await page.mouse.click(px, py);
+  await page.waitForTimeout(60);
+}
+{
+  const [px, py] = await proj(72, -30, 96);
+  await page.mouse.move(px, py);
+  await page.waitForTimeout(60);
+  await page.mouse.click(px, py);
+}
+await page.keyboard.press('Escape');
+const dimInfo = await page.evaluate(() => window.workbench.doc.dimensions.map((d) => ({ refA: !!d.refA, refB: !!d.refB, a: d.a, b: d.b })));
+check('Dimension tool attaches both ends to wall corners', dimInfo.length === 1 && dimInfo[0].refA && dimInfo[0].refB, dimInfo);
+await page.evaluate(() => { const wb = window.workbench; wb.setSelection({ groups: [wb.doc.root.children[0].id] }); wb.runCommand('room-planner.edit-room'); });
+await page.waitForSelector('.modal form');
+await page.fill('.modal form input[id^="f_length_"]', '180');
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(150);
+const dimAfter = await page.evaluate(() => {
+  const d = window.workbench.doc.dimensions[0];
+  return { len: Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1], d.b[2] - d.a[2]), detached: !!d.detached, label: document.querySelector('.dim-label')?.textContent };
+});
+check('attached dimension follows a room resize', Math.abs(dimAfter.len - 189) < 1e-6 /* 180 + 2 × 4.5 in walls */ && !dimAfter.detached, dimAfter);
+await page.evaluate(() => window.workbench.vp.setStandardView('iso', window.workbench.modelBounds()));
+await settleFrames();
+await page.screenshot({ path: `${out}/room-planner.png` });
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const south = wb.doc.root.children[0].children.find((g) => g.name === 'South wall');
+  wb.doc.transact('Delete wall', () => south.parent.remove(south));
+});
+await settleFrames();
+const detached = await page.evaluate(() => ({ flag: !!window.workbench.doc.dimensions[0].detached, cls: document.querySelector('.dim-label')?.className ?? '' }));
+check('dimension is flagged when its wall is deleted', detached.flag && detached.cls.includes('detached'), detached);
+
 // WB-006: RV planner — insert a starter plan, resize a shared block, save → reopen, undo.
 await reset();
 await page.evaluate(() => window.workbench.runCommand('rv-planner.insert-plan'));

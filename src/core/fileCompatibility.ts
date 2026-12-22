@@ -10,7 +10,7 @@ const schema = {
   face: ['id', 'outer', 'holes', 'color'],
   units: ['system', 'fraction', 'mmDecimals'],
   guide: ['id', 'point', 'dir'],
-  dimension: ['id', 'a', 'b', 'offset'],
+  dimension: ['id', 'a', 'b', 'offset', 'refA', 'refB', 'detached'],
   tag: ['name', 'visible', 'color'],
   scene: ['name', 'camera', 'hiddenTags', 'activeSection'],
   camera: ['position', 'target', 'perspective'],

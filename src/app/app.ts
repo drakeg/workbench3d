@@ -355,7 +355,7 @@ export class App {
       dimensions: this.doc.dimensions.map((d) => {
         const a = new THREE.Vector3(...d.a);
         const b = new THREE.Vector3(...d.b);
-        return { id: d.id, a, b, offset: new THREE.Vector3(...d.offset), text: this.fmt(a.distanceTo(b)) };
+        return { id: d.id, a, b, offset: new THREE.Vector3(...d.offset), text: (d.detached ? '⚠ ' : '') + this.fmt(a.distanceTo(b)), detached: !!d.detached };
       }),
       section: (() => {
         const s = this.doc.sections.find((x) => x.active);
