@@ -461,7 +461,7 @@ export class UI {
       }
       this.toolbar.append(div);
     }
-    const ext = h('button', { class: 'tool-btn', type: 'button', title: withShortcut(menuLabel('Zoom Extents'), 'Shift+Z'), 'aria-label': menuLabel('Zoom Extents'), html: icons.extents });
+    const ext = h('button', { class: 'tool-btn', type: 'button', title: withShortcut(menuLabel('Zoom Extents'), this.app.commands.get('view.extents')?.shortcut), 'aria-label': menuLabel('Zoom Extents'), html: icons.extents });
     ext.onclick = () => this.app.runCommand('view.extents');
     this.toolbar.append(h('div', { class: 'tool-group' }, [ext]));
     // Windows apps keep Settings one click away (the gear at the bottom); a Mac uses ⌘, and the app menu

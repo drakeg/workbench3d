@@ -121,6 +121,8 @@ export function buildMenuSpec(app: Pick<App, 'commands' | 'tools'>, toolMenus: R
 export async function installNativeMenu(app: App, toolMenus: Record<string, string[]>, handlers: { quit: () => void; closeWindow: () => void; recent: () => { label: string; run: () => void; enabled?: boolean; separatorBefore?: boolean }[] }): Promise<void> {
   const { Menu, Submenu, MenuItem, PredefinedMenuItem } = await import('@tauri-apps/api/menu');
   const items = new Map<string, TauriMenuItem>();
+  /** Every item that can have a shortcut, with the keys it shows now. */
+  const keys: { item: TauriMenuItem; owner: () => { shortcut?: string } | undefined; now?: string }[] = [];
   let recentMenu: TauriSubmenu | null = null;
 
   const make = async (n: MenuNode) => {
@@ -136,6 +138,7 @@ export async function installNativeMenu(app: App, toolMenus: Record<string, stri
       text: menuLabel(n.label),
       accelerator: n.accelerator,
       action: () => {
+        if (app.shortcuts.recording) return; // these keys are being assigned, not used
         if (isTool) return app.setTool(n.id);
         if (n.id === 'app.quit') return handlers.quit();
         if (n.id === 'app.closeWindow') return handlers.closeWindow();
@@ -149,6 +152,7 @@ export async function installNativeMenu(app: App, toolMenus: Record<string, stri
       },
     });
     if (!isTool) items.set(n.id, item);
+    if (!n.id.startsWith('app.') || n.id === 'app.settings') keys.push({ item, owner: () => (isTool ? app.tools : app.commands).get(n.id), now: n.accelerator });
     return item;
   };
 
@@ -169,6 +173,13 @@ export async function installNativeMenu(app: App, toolMenus: Record<string, stri
   const refresh = () => {
     clearTimeout(pending);
     pending = window.setTimeout(async () => {
+      // clear changed keys first, so two items never claim the same ones
+      const moved = keys.map((k) => ({ k, next: toAccelerator(k.owner()?.shortcut) })).filter(({ k, next }) => k.now !== next);
+      for (const { k } of moved) if (k.now) await k.item.setAccelerator(null);
+      for (const { k, next } of moved) {
+        if (next) await k.item.setAccelerator(next);
+        k.now = next;
+      }
       for (const [id, item] of items) {
         const c = app.commands.get(id);
         if (!c) continue;

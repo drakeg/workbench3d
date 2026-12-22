@@ -27,7 +27,7 @@ export const isWindows = os === 'windows';
 export const isDesktopApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 /** Words that keep their capitals in Windows sentence case. */
-const KEEP = /^(Workbench3D|STL|OBJ|PNG|CSV|3D|2D|PR|X|Y|Z|I)$/;
+const KEEP = /^(Workbench3D|STL|OBJ|PNG|CSV|DXF|SVG|3D|2D|PR|X|Y|Z|I)$/;
 
 /**
  * Mac menus use Title Case ("Zoom Extents"); Windows uses sentence case ("Zoom extents").
