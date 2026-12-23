@@ -1,6 +1,6 @@
 import './styles.css';
 import { App } from './app/app';
-import { registerCommands, restoreAutosave } from './app/commands';
+import { offerUnreadableWork, registerCommands, restoreAutosave } from './app/commands';
 import { CircleTool, LineTool, RectangleTool } from './tools/draw';
 import { MoveTool, OrbitTool, PanTool, PushPullTool, RotateTool, ZoomTool } from './tools/modify';
 import { FollowMeTool } from './tools/followMe';
@@ -123,6 +123,7 @@ async function boot() {
   } else app.vp.setStandardView('iso', app.modelBounds());
   if (settings().showWelcome) ui.welcome(stage);
   enableFileDrop(app, stage);
+  void offerUnreadableWork(app);
   await setupDesktop(app, TOOL_MENUS).catch((e) => console.error('desktop setup failed', e));
 
   window.addEventListener('beforeunload', (e) => {

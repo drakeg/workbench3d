@@ -2,6 +2,8 @@ import type { App } from './app';
 import { recentFiles } from './commands';
 import { installNativeMenu } from './nativeMenu';
 import { isDesktopApp, isMac } from './os';
+import { store } from './platform';
+import { AUTOSAVE_KEY, createUnsavedGuard } from './recovery';
 import { dialog } from '../ui/dialogs';
 
 /**
@@ -19,39 +21,34 @@ export async function setupDesktop(app: App, toolMenus: Record<string, string[]>
   const win = getCurrentWindow();
 
   // ---- unsaved changes: ask once, Mac/Windows wording
-  let closing = false;
-  const confirmClose = async (): Promise<boolean> => {
-    if (!app.doc.dirty) return true;
-    const name = app.fileName.replace(/\.wb3d$/i, '');
-    const choice = await dialog(
-      isMac ? `Do you want to save the changes you made to “${name}”?` : `Save changes to ${name}?`,
-      `<p>${isMac ? 'Your changes will be lost if you don’t save them.' : 'If you don’t save, your changes will be lost.'}</p>`,
-      isMac ? ['Don’t Save', 'Cancel', 'Save…'] : ['Don’t save', 'Cancel', 'Save'],
-    );
-    if (!choice || choice === 'Cancel') return false;
-    if (choice.startsWith('Save')) {
-      await app.saveCurrent();
-      return !app.doc.dirty; // the save dialog may have been cancelled
-    }
-    return true;
+  const confirmClose = createUnsavedGuard({
+    isDirty: () => app.doc.dirty,
+    ask: async () => {
+      const name = app.fileName.replace(/\.wb3d$/i, '');
+      const choice = await dialog(
+        isMac ? `Do you want to save the changes you made to “${name}”?` : `Save changes to ${name}?`,
+        `<p>${isMac ? 'Your changes will be lost if you don’t save them.' : 'If you don’t save, your changes will be lost.'}</p>`,
+        isMac ? ['Don’t Save', 'Cancel', 'Save…'] : ['Don’t save', 'Cancel', 'Save'],
+      );
+      return !choice || choice === 'Cancel' ? 'cancel' : choice.startsWith('Save') ? 'save' : 'discard';
+    },
+    save: () => app.saveCurrent(), // the save dialog may be cancelled, which leaves the model dirty
+    onError: (e) => app.toast(`Couldn't save model: ${(e as Error).message ?? e}. Your work is still open.`, 'error'),
+  });
+  /** Saved or given up: either way it must not be restored at the next start. */
+  const forget = () => {
+    app.doc.dirty = false;
+    store.remove(AUTOSAVE_KEY);
   };
   const closeWindow = async () => {
-    if (closing) return;
-    closing = true;
-    try {
-      if (await confirmClose()) {
-        app.doc.dirty = false;
-        await win.destroy();
-      }
-    } finally {
-      closing = false;
-    }
+    if (!(await confirmClose())) return;
+    forget();
+    await win.destroy();
   };
   const quit = async () => {
-    if (await confirmClose()) {
-      app.doc.dirty = false;
-      await invoke('exit_app');
-    }
+    if (!(await confirmClose())) return;
+    forget();
+    await invoke('exit_app');
   };
   await win.onCloseRequested(async (e) => {
     if (!app.doc.dirty) return;

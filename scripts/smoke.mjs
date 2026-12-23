@@ -1205,5 +1205,130 @@ await page.click('.modal-footer button.primary');
 await page.keyboard.press('p');
 check('Reset All brings the built-in keys back', (await activeTool()) === 'pushpull', await activeTool());
 
+// ---- Sprint 07
+const read = async (d) => (await import('node:fs')).promises.readFile(await d.path());
+const newModel = () => page.evaluate(() => { const d = window.workbench.doc; d.clear(); });
+// WB-022/WB-019: an L-shaped part and a small part that fits its notch, the same in the list, CSV and PDF
+await newModel();
+await page.evaluate(() => {
+  const app = window.workbench;
+  app.doc.transact('L parts', () => {
+    const add = (name, pts) => {
+      const g = app.doc.newGroup(name);
+      const V = app.vp.target.constructor;
+      const [lo, hi] = [0, 0.75].map((z) => pts.map(([x, y]) => g.mesh.newVertex(new V(x, y, z))));
+      g.mesh.addFace([...lo].reverse());
+      g.mesh.addFace(hi);
+      pts.forEach((_, i) => { const j = (i + 1) % pts.length; g.mesh.addFace([lo[i], lo[j], hi[j], hi[i]]); });
+      g.attributes.material = 'Plywood';
+      app.doc.root.add(g);
+    };
+    add('Corner shelf', [[0, 0], [40, 0], [40, 30], [16, 30], [16, 80], [0, 80]]);
+    add('Cleat', [[0, 0], [20, 0], [20, 40], [0, 40]]);
+  });
+});
+await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
+await page.waitForSelector('.cutlist-view');
+const lRows = await page.$$eval('table.cutlist tbody tr', (r) => r.map((x) => x.textContent));
+await page.click('.cutlist-view [data-tab=layout]');
+const lSheets = await page.locator('.cut-sheet').count();
+const lCorners = await page.$$eval('.cut-sheet polygon', (ps) => ps.map((p) => p.getAttribute('points').split(' ').length));
+check('L-shaped part is listed with its notch and the small part nests inside it',
+  lRows.some((t) => t.includes('L-shaped') && t.includes(`2' 0" × 4' 2"`)) && lSheets === 1 && lCorners.join() === '6,4', { lRows, lSheets, lCorners });
+await page.screenshot({ path: `${out}/cutlist-lshape.png` });
+const [lCsv] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Download CSV")')]);
+const lCsvText = (await read(lCsv)).toString();
+await page.waitForSelector('.cutlist-view');
+const [lPdf] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Download PDF")')]);
+const lPdfText = (await read(lPdf)).toString('latin1');
+check('CSV and PDF carry the same notch', lCsvText.includes(',24.0000,50.0000') && lPdfText.includes(`(L-shaped: cut a 2' 0" x 4' 2" notch from one corner)`), lCsvText.split('\n').slice(0, 3));
+await page.waitForSelector('.cutlist-view');
+
+// WB-023: values finer than the display precision, and a setting the stock can't take, across a restart
+const setCut = async (name, value) => {
+  await page.locator(`.cutlist-view input[name=${name}]`).first().fill(value);
+  await page.locator(`.cutlist-view input[name=${name}]`).first().dispatchEvent('change');
+  await page.waitForTimeout(50);
+};
+await page.click('.cutlist-view [data-tab=layout]');
+await setCut('kerf', '3/32');
+await setCut('margin', '40');
+const tooWide = await page.locator('.cut-group .error').allInnerTexts();
+await setCut('kerf', 'banana');
+await page.evaluate(() => { window.workbench.doc.dirty = false; });
+await page.reload();
+await page.waitForFunction(() => window.workbench);
+await page.evaluate(() => {
+  const app = window.workbench;
+  app.doc.transact('Part', () => { const g = app.doc.newGroup('P'); const V = app.vp.target.constructor;
+    g.mesh.addFace([[0, 0], [5, 0], [5, 9], [0, 9]].map(([x, y]) => g.mesh.newVertex(new V(x, y, 0)))); g.attributes.material = 'Plywood'; app.doc.root.add(g); });
+});
+await page.evaluate(() => window.workbench.doc.clear());
+await page.evaluate(() => {
+  const app = window.workbench;
+  const cmd = [...app.commands.values()].find((c) => /sample cabinet/i.test(c.label));
+  return cmd.run();
+});
+await page.evaluate(() => window.workbench.runCommand('cutlist.show'));
+await page.waitForSelector('.cutlist-view');
+await page.click('.cutlist-view [data-tab=layout]');
+const after = await page.evaluate(() => ['kerf', 'margin'].map((n) => document.querySelector(`.cutlist-view input[name=${n}]`).value));
+check('a trim margin too big for the stock is explained, and the dialog still opens after a restart',
+  tooWide.some((t) => t.includes('no usable cutting area')) && after[0] === '0.09375"' && after[1] === `3' 4"`, { tooWide, after });
+await setCut('margin', '0');
+check('correcting the margin lays the parts out again', (await page.locator('.cut-sheet').count()) > 0 && (await page.locator('.cut-group .error').count()) === 0);
+await setCut('kerf', '1/8');
+await page.keyboard.press('Escape');
+
+// WB-020: the printed views are cut where the active section is, and follow undo
+await page.evaluate(() => { delete window.showSaveFilePicker; window.showSaveFilePicker = undefined; }); // headless Chrome has no file picker to answer
+const shopViews = async () => {
+  await page.waitForTimeout(200);
+  const [d] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.workbench.runCommand('file.exportDrawing'))]);
+  return (await read(d)).toString('latin1');
+};
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Section', () => d.sections.push({ id: d.nextItemId++, point: [0, 0, 10], normal: [0, 0, 1], active: true })); });
+const cutPdf = await shopViews();
+await (await import('node:fs')).promises.writeFile(`${out}/shop-section.pdf`, cutPdf, 'latin1');
+await page.evaluate(() => window.workbench.doc.undo());
+const wholePdf = await shopViews();
+check('printed shop views show the active section, and lose it on undo', cutPdf.includes('(Section cut at Z = 10", +Z side removed') && !wholePdf.includes('Section cut'));
+
+// WB-017: undo after a save is unsaved work; a failed save stops; discarded work stays gone; unreadable work is kept
+await page.evaluate(() => { const d = window.workbench.doc; d.dirty = false; d.undo(); });
+check('undo after a save counts as unsaved work', await page.evaluate(() => window.workbench.doc.dirty));
+await page.evaluate(() => window.workbench.doc.redo());
+await page.evaluate(() => {
+  window.realPicker = window.showSaveFilePicker;
+  window.showSaveFilePicker = async () => ({ name: 'x.wb3d', createWritable: async () => ({ write: async () => { throw new Error('disk full'); }, close: async () => {} }) });
+  window.workbench.runCommand('file.new');
+});
+await unsavedPrompt.waitFor();
+await unsavedPrompt.locator('.modal-footer button.primary').click();
+await page.waitForFunction(() => [...document.querySelectorAll('.toast.error')].some((t) => t.textContent.includes('disk full')));
+check('a failed save keeps the model open and unsaved', await page.evaluate(() => window.workbench.doc.dirty && window.workbench.doc.root.children.length > 0));
+await page.evaluate(() => { window.showSaveFilePicker = window.realPicker; });
+await page.waitForFunction(() => localStorage.getItem('workbench3d.autosave'));
+await page.evaluate(() => {
+  const app = window.workbench;
+  const other = JSON.parse(app.doc.serialize());
+  other.root.children = [];
+  app.openFileText(JSON.stringify(other), 'other.wb3d');
+});
+await unsavedPrompt.waitFor();
+await unsavedPrompt.locator('.modal-footer button', { hasText: "Don't Save" }).click();
+await page.waitForFunction(() => window.workbench.fileName === 'other.wb3d');
+check('work given up with Don\'t Save does not come back at the next start', await page.evaluate(() => localStorage.getItem('workbench3d.autosave') === null));
+const future = JSON.stringify({ name: 'Future', doc: { format: 'workbench3d', version: 99, root: { children: [{}] } } });
+await page.evaluate((v) => localStorage.setItem('workbench3d.autosave', v), future);
+await page.reload();
+await page.waitForSelector('.modal-head h2:text("Recovered work needs attention")');
+await page.click('.modal-footer button:text("Keep for Later")');
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Edit', () => d.root.add(d.newGroup('New work'))); });
+await page.waitForFunction(() => localStorage.getItem('workbench3d.autosave'));
+const keptWork = await page.evaluate(() => localStorage.getItem('workbench3d.autosave.unreadable'));
+check('an autosave this version can\'t open is kept while new work autosaves', keptWork === future, keptWork);
+await page.evaluate(() => { window.workbench.doc.dirty = false; localStorage.removeItem('workbench3d.autosave.unreadable'); localStorage.removeItem('workbench3d.autosave'); });
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

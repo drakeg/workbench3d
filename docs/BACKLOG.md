@@ -33,13 +33,13 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 
 | ID | Priority | Points | Status | User outcome / acceptance | Dependency |
 |---|---|---:|---|---|---|
-| WB-017 | P1 | 5 | In Review (first increment) | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
+| WB-017 | P1 | 5 | In Review (web and desktop shell: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); packaged desktop check pending | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
 | WB-018 | P1 | 8 | Done (PRs #99 and #100); Mac parity pending | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
-| WB-019 | P1 | 3 | In progress (PR #49 merged; CSV/PDF export fixture PR pending; native parity remains) | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
-| WB-020 | P1 | 5 | In Review (PRs #81, #87 merged; Scale-tool selection in review) | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
+| WB-019 | P1 | 3 | In Review (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); Mac parity pending | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
+| WB-020 | P1 | 5 | In Review (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #81, #87 merged); Mac printed views pending | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
 | WB-021 | P1 | 5 | Done (PR #74; Mac Outliner drag in PR #76) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
-| WB-022 | P1 | 5 | In progress (PRs #52, #55 and #56 merged; L-shaped parts remain) | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
-| WB-023 | P1 | 3 | In progress (PRs #60, #63, #64 merged; dialog reopen/persistence smoke in review) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
+| WB-022 | P1 | 5 | In Review (L-shaped parts, web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #52, #55, #56 merged); Mac parity pending | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
+| WB-023 | P1 | 3 | In Review ([PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #60, #63, #64 merged) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
 | WB-024 | P1 | 5 | Proposed | Synthetic SKP import corpus, editing tool browser/native coverage, image and geometry regression fixtures in CI | WB-002, WB-008 |
 | WB-025 | P2 | 8 | Proposed | Opt-in guarded CLI/MCP modeling with safe file roots, transactions, live-file conflict detection and grouped parts | WB-017, WB-021 |
 | WB-026 | P2 | 8 | In progress (edge banding totals shipped) | Offcut inventory and reuse policy, glue-up strip/edge banding allowances, estimated purchasing and residual stock savings | WB-022, WB-005 |

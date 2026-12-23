@@ -6,6 +6,10 @@
 // The saw kerf is left between parts, and an optional trim margin around the edge (factory
 // edges on plywood are rarely clean).
 //
+// L-shaped parts are cut from a full rectangular blank. The corner left over is offered to
+// smaller parts, a kerf away from the L. The notch is always drawn at the blank's far corner:
+// turning or flipping the part moves it to any other.
+//
 // Grain: a part's length runs along the stock's length unless the part may turn.
 
 export interface StockSize {
@@ -22,6 +26,8 @@ export interface LayoutPart {
   /** Along the grain. */
   length: number;
   qty: number;
+  /** An L-shaped part: the rectangle missing from one corner. Omit for rectangular parts. */
+  notch?: { width: number; length: number } | null;
   /** May the part turn 90° (no grain to respect: MDF, or the user said so)? */
   canRotate: boolean;
 }
@@ -35,11 +41,13 @@ export interface Placement {
   width: number;
   length: number;
   rotated: boolean;
+  /** The missing corner of an L-shaped part, on the stock. Smaller parts may be placed in it. */
+  notch?: { x: number; y: number; width: number; length: number };
 }
 
 export interface StockPiece {
   placements: Placement[];
-  /** Area of parts / area of the stock, 0..1. */
+  /** Area of parts (without their notches) / area of the stock, 0..1. */
   used: number;
 }
 
@@ -76,6 +84,11 @@ function positiveFinite(value: number, label: string): void {
 
 /** Explain why a part cannot be cut from the selected stock, including trim and grain. */
 export function explainUnplacedPart(part: LayoutPart, stock: StockSize, opts: LayoutOptions): string {
+  const reason = blankReason(part, stock, opts);
+  return part.notch ? `${reason} (an L-shaped part needs its full rectangular blank)` : reason;
+}
+
+function blankReason(part: LayoutPart, stock: StockSize, opts: LayoutOptions): string {
   const usableW = stock.width - 2 * opts.margin;
   const usableL = stock.length - 2 * opts.margin;
   const fits = (w: number, l: number, width: number, length: number) =>
@@ -100,6 +113,16 @@ export function explainUnplacedPart(part: LayoutPart, stock: StockSize, opts: La
   return 'Part exceeds usable stock dimensions in every allowed orientation';
 }
 
+/** What a placed part really covers: its rectangle without the notch. */
+export const placedArea = (p: Placement): number => p.width * p.length - (p.notch ? p.notch.width * p.notch.length : 0);
+
+/** The outline of a placed part on the stock, as [x, y] corners. */
+export function placementOutline(p: Placement): [number, number][] {
+  const [x2, y2] = [p.x + p.width, p.y + p.length];
+  if (!p.notch) return [[p.x, p.y], [x2, p.y], [x2, y2], [p.x, y2]];
+  return [[p.x, p.y], [x2, p.y], [x2, p.notch.y], [p.notch.x, p.notch.y], [p.notch.x, y2], [p.x, y2]];
+}
+
 /** Lay `parts` out on as few pieces of `stock` as it can. */
 export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutOptions): LayoutResult {
   const { kerf, margin } = opts;
@@ -117,6 +140,12 @@ export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutO
     if (!Number.isFinite(part.width * part.length)) throw new Error(`Part "${part.name}" area exceeds supported range`);
     if (!Number.isSafeInteger(part.qty) || part.qty < 0)
       throw new Error(`Part "${part.name}" quantity must be a non-negative integer`);
+    if (part.notch) {
+      positiveFinite(part.notch.width, `Part "${part.name}" notch width`);
+      positiveFinite(part.notch.length, `Part "${part.name}" notch length`);
+      if (part.notch.width >= part.width || part.notch.length >= part.length)
+        throw new Error(`Part "${part.name}" notch must be smaller than the part`);
+    }
     totalQuantity += part.qty;
     if (totalQuantity > MAX_PLACEMENTS) throw new Error(`Cutting plan exceeds ${MAX_PLACEMENTS} parts`);
   }
@@ -168,7 +197,13 @@ export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutO
     const b = best!;
     const sh = sheets[b.s];
     const f = sh.free[b.fi];
-    sh.piece.placements.push({ name: p.name, x: f.x, y: f.y, width: b.w, length: b.l, rotated: b.rot });
+    const placed: Placement = { name: p.name, x: f.x, y: f.y, width: b.w, length: b.l, rotated: b.rot };
+    if (p.notch) {
+      const nw = b.rot ? p.notch.length : p.notch.width;
+      const nl = b.rot ? p.notch.width : p.notch.length;
+      placed.notch = { x: f.x + b.w - nw, y: f.y + b.l - nl, width: nw, length: nl };
+    }
+    sh.piece.placements.push(placed);
 
     // Guillotine split of what's left of f, leaving a kerf beside and above the part.
     // Cut across the shorter leftover first so the bigger offcut stays in one piece.
@@ -178,12 +213,17 @@ export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutO
     const splitAcrossWidth = f.w - b.w < f.l - b.l;
     const right: Free = { x: f.x + b.w + kerf, y: f.y, w: rightW, l: splitAcrossWidth ? b.l : f.l };
     const top: Free = { x: f.x, y: f.y + b.l + kerf, w: splitAcrossWidth ? f.w : b.w, l: topL };
-    for (const r of [right, top]) if (r.w > EPS && r.l > EPS) sh.free.push(r);
+    const spare: Free[] = [right, top];
+    if (placed.notch) {
+      const n = placed.notch;
+      spare.push({ x: n.x + kerf, y: n.y + kerf, w: n.width - kerf, l: n.length - kerf });
+    }
+    for (const r of spare) if (r.w > EPS && r.l > EPS) sh.free.push(r);
   }
 
   const area = stock.width * stock.length;
   result.pieces = sheets.map((s) => {
-    s.piece.used = s.piece.placements.reduce((a, p) => a + p.width * p.length, 0) / area;
+    s.piece.used = s.piece.placements.reduce((a, p) => a + placedArea(p), 0) / area;
     return s.piece;
   });
   return result;

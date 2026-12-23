@@ -1,6 +1,10 @@
 import type { AddOn, WorkbenchAPI } from '../src/plugins/api';
 import type { Group } from '../src/core/document';
-import { LayoutResult, boardWidthFor, layoutParts } from '../src/core/cutlayout';
+import { LayoutResult, boardWidthFor, layoutParts, placementOutline } from '../src/core/cutlayout';
+import { CutListRow, cutListCells, precisionNote, rowBoardFeet } from '../src/core/cutlistTable';
+import { NestingSettings, readNestingSettings } from '../src/core/nestingSettings';
+import { Notch, findNotch } from '../src/core/notch';
+import { formatEditableLength } from '../src/core/units';
 import { PdfDoc, RGB, textWidth } from '../src/core/pdf';
 import {
   CostEstimate, PriceUnit, StockQuote, describeCostLine, estimateStockCost, isPriceUnit, money, parseStockPrice,
@@ -12,21 +16,15 @@ import {
 } from '../src/core/priceBook';
 import { exportCutListCsv } from '../src/core/cutlistCsv';
 
-interface Row {
-  name: string;
-  material: string;
+export interface Row extends CutListRow {
   /** What the part is cut from, e.g. "2x4" or "3/4" plywood", when the Lumber add-on made it. */
   stock: string;
-  t: number;
-  w: number;
-  l: number;
-  qty: number;
-  /** Inches of edge banding per piece. */
   band: number;
+  notch: Notch | null;
 }
 
 /** Parts of one material and thickness, cut from the same kind of stock. */
-interface StockGroup {
+export interface StockGroup {
   key: string;
   label: string;
   material: string;
@@ -39,12 +37,7 @@ interface StockGroup {
   grainless: boolean;
 }
 
-interface Settings {
-  kerf: number;
-  margin: number;
-  respectGrain: boolean;
-  /** Per stock group key: kind and size the user chose. */
-  stock: Record<string, { kind: 'sheet' | 'board'; width: number; length: number }>;
+export interface Settings extends NestingSettings {
   /** Local quotes keyed by stockQuoteKey(...). Unset is not zero. */
   quotes: Record<string, StockQuote>;
   /** Price book: source and date of each quote, keyed like quotes. */
@@ -55,21 +48,22 @@ interface Settings {
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Every group that holds geometry of its own counts as a part. */
-function parts(root: Group): Group[] {
+/** Every visible group that holds geometry of its own counts as a part, as in the printed shop views. */
+function parts(doc: WorkbenchAPI['doc']): Group[] {
   const out: Group[] = [];
-  for (const g of root.walk()) if (g !== root && g.mesh.faces.size > 0 && !g.hidden) out.push(g);
+  for (const g of doc.root.walk()) if (g !== doc.root && g.mesh.faces.size > 0 && doc.isGroupShown(g)) out.push(g);
   return out;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const key64 = (n: number) => Math.round(n * 64);
+const sameNotch = (a: Notch | null, b: Notch | null) => (a && b ? key64(a.width) === key64(b.width) && key64(a.length) === key64(b.length) : a === b);
 /** Edge banding for every part, in feet (pieces × banded inches). */
 export const totalBandFeet = (rows: readonly { band?: number; qty: number }[]) => rows.reduce((a, r) => a + (r.band ?? 0) * r.qty, 0) / 12;
 
 export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
   const rows: Row[] = [];
-  for (const g of parts(api.doc.root)) {
+  for (const g of parts(api.doc)) {
     const s = g.mesh.bounds().getSize(new api.THREE.Vector3());
     const [t, w, l] = [s.x, s.y, s.z].sort((a, b) => a - b);
     const material = String(g.attributes.material ?? '');
@@ -77,15 +71,16 @@ export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
     // component copies are listed under the component's name, so twins land on one line
     const name = api.doc.partName(g);
     const band = Number(g.attributes.edgeBand) || 0;
-    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band));
+    const notch = findNotch(g.mesh);
+    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band) && sameNotch(r.notch, notch));
     if (existing) existing.qty++;
-    else rows.push({ name, material, stock, t, w, l, qty: 1, band });
+    else rows.push({ name, material, stock, t, w, l, qty: 1, band, notch });
   }
   rows.sort((a, b) => a.material.localeCompare(b.material) || b.t - a.t || b.l - a.l);
   return rows;
 }
 
-function stockGroups(rows: Row[], settings: Settings, fmt: (n: number) => string): StockGroup[] {
+export function stockGroups(rows: Row[], settings: Settings, fmt: (n: number) => string): StockGroup[] {
   const groups = new Map<string, StockGroup>();
   for (const r of rows) {
     const key = `${r.material}|${key64(r.t)}`;
@@ -138,12 +133,20 @@ function costEstimate(groups: StockGroup[], layouts: LayoutResult[], settings: S
   })));
 }
 
-function layoutGroup(g: StockGroup, s: Settings): LayoutResult {
-  return layoutParts(
-    g.rows.map((r) => ({ name: r.name, width: r.w, length: r.l, qty: r.qty, canRotate: g.grainless || !s.respectGrain })),
-    { width: g.width, length: g.length },
-    { kerf: s.kerf, margin: s.margin },
-  );
+export function layoutGroup(g: StockGroup, s: Settings): LayoutResult {
+  const stock = { width: g.width, length: g.length };
+  try {
+    return layoutParts(
+      g.rows.map((r) => ({ name: r.name, width: r.w, length: r.l, qty: r.qty, notch: r.notch, canRotate: g.grainless || !s.respectGrain })),
+      stock,
+      { kerf: s.kerf, margin: s.margin },
+    );
+  } catch (e) {
+    // A setting this stock can't take (a trim margin wider than the board, say) must leave the
+    // dialog usable so it can be corrected; the parts are reported as unplaced.
+    const reason = (e as Error).message;
+    return { stock, pieces: [], tooBig: g.rows.flatMap((r) => Array.from({ length: r.qty }, () => ({ name: r.name, width: r.w, length: r.l, reason }))) };
+  }
 }
 
 // ---------- drawings ----------
@@ -163,13 +166,15 @@ function pieceSvg(lay: LayoutResult, i: number, fmt: (n: number) => string, maxW
     .map((p) => {
       const x = p.y * scale;
       const y = p.x * sy;
+      // an L is labelled in its solid strip, clear of the notch
       const w = p.length * scale;
-      const h = p.width * sy;
+      const h = (p.notch ? Math.max(p.width - p.notch.width, 0) : p.width) * sy;
       const label = `${p.name}`;
       const size = `${fmt(p.length)} × ${fmt(p.width)}`;
       const fs = Math.max(8, Math.min(12, h / 3));
       const showText = w > 40 && h > 14;
-      return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${WOOD}" stroke="#7a5a2e" stroke-width="1"/>${
+      const outline = placementOutline(p).map(([across, along]) => `${along * scale},${across * sy}`).join(' ');
+      return `<g><polygon points="${outline}" fill="${WOOD}" stroke="#7a5a2e" stroke-width="1"/>${
         showText
           ? `<text x="${x + w / 2}" y="${y + h / 2 - (h > 2.4 * fs ? fs * 0.2 : -fs * 0.35)}" font-size="${fs}" text-anchor="middle" fill="#3b2a12">${esc(label)}</text>${
               h > 2.4 * fs ? `<text x="${x + w / 2}" y="${y + h / 2 + fs}" font-size="${fs * 0.85}" text-anchor="middle" fill="#6b5536">${esc(size)}</text>` : ''
@@ -182,7 +187,7 @@ function pieceSvg(lay: LayoutResult, i: number, fmt: (n: number) => string, maxW
     <rect x="0" y="0" width="${pw}" height="${ph}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>${rects}</svg>`;
 }
 
-function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s: Settings, fmt: (n: number) => string, title: string): Uint8Array {
+export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s: Settings, fmt: (n: number) => string, title: string, precision = ''): Uint8Array {
   const estimate = costEstimate(groups, layouts, s);
   const pdf = new PdfDoc();
   const M = 36;
@@ -215,8 +220,12 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
     let x = M;
     cells.forEach((c, i) => {
       let t = c;
-      while (t.length > 1 && textWidth(t, 9, bold) > cols[i].w - 6) t = t.slice(0, -2) + '…';
-      pdf.text(t, i === 0 || i >= 3 ? x + cols[i].w - 6 : x, y, { size: 9, bold, align: i === 0 || i >= 3 ? 'right' : 'left' });
+      let size = 9;
+      const number = i === 0 || i >= 3;
+      // a size is never cut short: shrink it to fit; only names lose their ends
+      if (number) size = Math.min(9, (9 * (cols[i].w - 6)) / Math.max(1, textWidth(t, 9, bold)));
+      else while (t.length > 1 && textWidth(t, 9, bold) > cols[i].w - 6) t = t.slice(0, -2) + '…';
+      pdf.text(t, number ? x + cols[i].w - 6 : x, y, { size, bold, align: i === 0 || i >= 3 ? 'right' : 'left' });
       x += cols[i].w;
     });
     y += 14;
@@ -229,9 +238,15 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
       pdf.page(PW, PH);
       y = M + 10;
     }
-    row([String(r.qty), r.name, r.material, fmt(r.t), fmt(r.w), fmt(r.l), ((r.t * r.w * r.l * r.qty) / 144).toFixed(2), r.band ? fmt(r.band) : '']);
+    const c = cutListCells(r, fmt);
+    row([c.qty, c.name, c.material, c.t, c.w, c.l, c.boardFeet, c.band]);
+    if (c.notch) {
+      pdf.text(`L-shaped: cut a ${c.notch} notch from one corner`, M + cols[0].w, y - 3, { size: 8, color: muted });
+      y += 11;
+    }
   }
-  y += 10;
+  if (precision) pdf.text(precision, M, y, { size: 8, color: muted });
+  y += 16;
   pdf.text('Stock to buy', M, y, { size: 12, bold: true });
   y += 16;
   const bandFt = totalBandFeet(rows);
@@ -292,8 +307,8 @@ function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s:
         const x = M + p.y * scale;
         const y0 = top + p.x * sy;
         const w = p.length * scale;
-        const hh = p.width * sy;
-        pdf.rect(x, y0, w, hh, { fill: WOOD_RGB, stroke: [0.48, 0.35, 0.18], lineWidth: 0.6 });
+        const hh = (p.width - (p.notch?.width ?? 0)) * sy; // label an L in its solid strip
+        pdf.polygon(placementOutline(p).map(([across, along]) => [M + along * scale, top + across * sy]), { fill: WOOD_RGB, stroke: [0.48, 0.35, 0.18], lineWidth: 0.6 });
         const size = `${fmt(p.length)} x ${fmt(p.width)}`;
         const fs = Math.max(5, Math.min(9, hh / 3));
         if (w > 30 && hh > 9) {
@@ -325,16 +340,13 @@ const cutlist: AddOn = {
         const raw: unknown = JSON.parse(api.storage.get('settings') ?? '{}');
         const saved = isPlainObject(raw) ? raw : {};
         return {
-          kerf: typeof saved.kerf === 'number' ? saved.kerf : 0.125,
-          margin: typeof saved.margin === 'number' ? saved.margin : 0,
-          respectGrain: typeof saved.respectGrain === 'boolean' ? saved.respectGrain : true,
-          stock: isPlainObject(saved.stock) ? (saved.stock as Settings['stock']) : {},
+          ...readNestingSettings(saved),
           quotes: readStockQuotes(saved.prices, saved.measuredPrices),
           meta: readPriceMeta(saved.priceMeta),
           staleDays: typeof saved.staleDays === 'number' && saved.staleDays > 0 ? saved.staleDays : DEFAULT_STALE_DAYS,
         };
       } catch {
-        return { kerf: 0.125, margin: 0, respectGrain: true, stock: {}, quotes: {}, meta: {}, staleDays: DEFAULT_STALE_DAYS };
+        return { ...readNestingSettings(null), quotes: {}, meta: {}, staleDays: DEFAULT_STALE_DAYS };
       }
     };
     const save = (s: Settings) => api.storage.set('settings', JSON.stringify({
@@ -349,6 +361,8 @@ const cutlist: AddOn = {
         return;
       }
       const f = api.units.format;
+      const edit = (n: number) => formatEditableLength(n, api.units.settings());
+      const precision = precisionNote(api.units.settings());
       const settings = load();
       let groups = stockGroups(rows, settings, f);
       let layouts = groups.map((g) => layoutGroup(g, settings));
@@ -358,8 +372,7 @@ const cutlist: AddOn = {
       const quoteKeyOf = (g: StockGroup) => stockQuoteKey(g.key, g.kind, g.width, g.length);
       const selectedUnit = (qk: string): PriceUnit => settings.quotes[qk]?.unit ?? pendingUnits.get(qk) ?? 'piece';
 
-      const bf = (r: Row) => (r.t * r.w * r.l * r.qty) / 144;
-      const totalBF = rows.reduce((s, r) => s + bf(r), 0);
+      const totalBF = rows.reduce((s, r) => s + rowBoardFeet(r), 0);
 
       // a form, so Return in a field applies it instead of pressing the dialog's default button
       const root = document.createElement('form');
@@ -374,16 +387,17 @@ const cutlist: AddOn = {
           <table class="cutlist">
             <thead><tr><th>Qty</th><th>Part</th><th>Material</th><th>T</th><th>W</th><th>L</th><th>Bd ft</th><th>Band</th></tr></thead>
             <tbody>${rows
-              .map((r) => `<tr><td>${r.qty}</td><td>${esc(r.name)}</td><td>${esc(r.material)}</td><td>${f(r.t)}</td><td>${f(r.w)}</td><td>${f(r.l)}</td><td>${bf(r).toFixed(2)}</td><td>${r.band ? f(r.band) : ''}</td></tr>`)
+              .map((r) => cutListCells(r, f))
+              .map((c) => `<tr><td>${c.qty}</td><td>${esc(c.name)}${c.notch ? ` <small class="muted">L-shaped, ${esc(c.notch)} notch</small>` : ''}</td><td>${esc(c.material)}</td><td>${c.t}</td><td>${c.w}</td><td>${c.l}</td><td>${c.boardFeet}</td><td>${c.band}</td></tr>`)
               .join('')}</tbody>
             <tfoot><tr><td colspan="6">Total board feet (all parts)</td><td>${totalBF.toFixed(2)}</td><td>${totalBandFeet(rows) ? totalBandFeet(rows).toFixed(1) + ' ft' : ''}</td></tr></tfoot>
           </table>
-          <p class="muted">Sizes are each part's own bounding box: thickness, then width, then length (the grain runs along the length).</p>
+          <p class="muted">Sizes are each part's own bounding box: thickness, then width, then length (the grain runs along the length). ${esc(precision)}</p>
         </section>
         <section data-panel="layout" hidden>
           <div class="cut-settings">
-            <label>Saw kerf <input name="kerf" type="text" value="${esc(f(settings.kerf))}" size="6"></label>
-            <label>Trim each edge <input name="margin" type="text" value="${esc(f(settings.margin))}" size="6"></label>
+            <label>Saw kerf <input name="kerf" type="text" value="${esc(edit(settings.kerf))}" size="6"></label>
+            <label>Trim each edge <input name="margin" type="text" value="${esc(edit(settings.margin))}" size="6"></label>
             <label class="check"><input name="grain" type="checkbox" ${settings.respectGrain ? 'checked' : ''}> Keep grain along each part's length</label>
           </div>
           <div class="cut-groups"></div>
@@ -445,8 +459,8 @@ const cutlist: AddOn = {
                   <option value="sheet" ${g.kind === 'sheet' ? 'selected' : ''}>Sheets</option>
                   <option value="board" ${g.kind === 'board' ? 'selected' : ''}>Boards</option>
                 </select>
-                <label>${g.kind === 'sheet' ? 'Sheet' : 'Board'} <input name="width" type="text" size="6" value="${esc(f(g.width))}" aria-label="Stock width"></label>
-                × <input name="length" type="text" size="6" value="${esc(f(g.length))}" aria-label="Stock length">
+                <label>${g.kind === 'sheet' ? 'Sheet' : 'Board'} <input name="width" type="text" size="6" value="${esc(edit(g.width))}" aria-label="Stock width"></label>
+                × <input name="length" type="text" size="6" value="${esc(edit(g.length))}" aria-label="Stock length">
                 <label>USD <input name="price" inputmode="decimal" type="text" size="8" aria-label="Price in USD for ${esc(g.label)}" value="${quote ? quote.amount.toFixed(2) : ''}"></label>
                 <select name="priceUnit" aria-label="Price unit for ${esc(g.label)}">${unitOptions}</select>
                 <span class="cut-cost"></span>
@@ -499,10 +513,13 @@ const cutlist: AddOn = {
         const t = e.target as HTMLInputElement | HTMLSelectElement;
         const len = (v: string, fallback: number) => {
           const n = api.units.parse(v);
-          return n !== null && n >= 0 ? n : fallback;
+          if (n !== null && n >= 0) return n;
+          api.ui.toast(`“${v}” isn’t a length. Kept ${edit(fallback)}.`, 'error');
+          return fallback;
         };
-        if (t.name === 'kerf') settings.kerf = len(t.value, settings.kerf);
-        else if (t.name === 'margin') settings.margin = len(t.value, settings.margin);
+        if (t.name === 'kerf' || t.name === 'margin') {
+          settings[t.name] = len(t.value, settings[t.name]);
+        }
         else if (t.name === 'grain') settings.respectGrain = (t as HTMLInputElement).checked;
         else {
           const key = t.closest<HTMLElement>('.cut-group')?.dataset.key;
@@ -555,6 +572,12 @@ const cutlist: AddOn = {
         // Defer until a blur/change and the ensuing focus transition have both
         // completed. Otherwise rendering can detach the next input mid-focus.
         queueMicrotask(recompute);
+      });
+
+      // on leaving a field show what is in use; while typing, the text and caret stay as they are
+      root.addEventListener('focusout', (e) => {
+        const t = e.target as HTMLInputElement;
+        if (t.name === 'kerf' || t.name === 'margin') t.value = edit(settings[t.name]);
       });
 
       root.addEventListener('click', async (e) => {
@@ -617,11 +640,11 @@ const cutlist: AddOn = {
           continue;
         }
         if (choice === 'Download CSV') {
-          const csv = exportCutListCsv(rows, estimate, f);
+          const csv = exportCutListCsv(rows, estimate, f, precision);
           api.ui.download('cut-list.csv', csv);
         } else if (choice === 'Download PDF') {
           const title = api.modelName();
-          const bytes = buildPdf(groups, layouts, rows, settings, f, title);
+          const bytes = buildPdf(groups, layouts, rows, settings, f, title, precision);
           api.ui.download('cutting-plan.pdf', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
         } else break;
       }
