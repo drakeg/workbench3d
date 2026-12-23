@@ -5,6 +5,8 @@ import { Tool, ToolEvent } from '../tools/tool';
 import { Navigation } from './navigation';
 import { Inference, InferOptions, infer } from './inference';
 import { Viewport, isHidden, setHiddenTags } from './viewport';
+import { store } from './platform';
+import { SHORTCUTS_KEY, Shortcuts } from './shortcuts';
 
 export interface Command {
   id: string;
@@ -34,7 +36,7 @@ export interface Selection {
 type AppEvent = 'selection' | 'tool' | 'context' | 'change' | 'vcb' | 'hint' | 'commands' | 'rename' | 'settings';
 
 export { isMac } from './os';
-import { isMac } from './os';
+import { isMac, os } from './os';
 
 /**
  * Ties the document, viewport, tools and commands together.
@@ -409,6 +411,7 @@ export class App {
 
   registerTool(tool: Tool): void {
     this.tools.set(tool.id, tool);
+    this.shortcuts.apply();
     this.emit('tool');
   }
 
@@ -440,8 +443,12 @@ export class App {
 
   // ---------- commands ----------
 
+  /** The user's keyboard shortcuts. Read `shortcut` on a tool or command for the keys in force. */
+  readonly shortcuts: Shortcuts = new Shortcuts(this, os, store, () => this.emit('tool'));
+
   registerCommand(cmd: Command): void {
     this.commands.set(cmd.id, cmd);
+    this.shortcuts.apply();
     this.emit('commands');
   }
 
@@ -536,6 +543,9 @@ export class App {
       this.tool?.keyUp?.(e, this);
     });
     window.addEventListener('blur', () => (this.shiftLock = null));
+    window.addEventListener('storage', (e) => {
+      if (e.key === SHORTCUTS_KEY) this.shortcuts.reload();
+    });
   }
 
   /** Match a keyboard event against a shortcut string like "Mod+Shift+Z". */
@@ -554,9 +564,34 @@ export class App {
     } else if (!mods.has('mod') && e.ctrlKey) return false;
     const k = e.key.toLowerCase();
     if (key === 'delete') return k === 'delete' || k === 'backspace';
-    const codes: Record<string, string> = { '/': 'slash', ',': 'comma', '.': 'period', '?': 'slash' };
-    if (codes[key] && e.code.toLowerCase() === codes[key]) return true;
-    return k === key || e.code.toLowerCase() === `key${key}`;
+    if (k === key) return true;
+    // On AZERTY and the like the letter typed decides, not where the key sits
+    if (/^[a-z]$/.test(k)) return false;
+    const codes: Record<string, string> = {
+      '/': 'slash', ',': 'comma', '.': 'period', '?': 'slash', '-': 'minus', '=': 'equal', ';': 'semicolon', "'": 'quote',
+      '[': 'bracketleft', ']': 'bracketright', '\\': 'backslash', '`': 'backquote', space: 'space',
+    };
+    const code = e.code.toLowerCase();
+    return code === codes[key] || code === `key${key}` || code === `digit${key}` || code === `numpad${key}`;
+  }
+
+  /** Run the command or pick the tool that has these keys. */
+  private runShortcut(e: KeyboardEvent): boolean {
+    for (const c of this.commands.values()) {
+      if (c.shortcut && App.matches(e, c.shortcut)) {
+        e.preventDefault();
+        this.runCommand(c.id);
+        return true;
+      }
+    }
+    for (const t of this.tools.values()) {
+      if (t.shortcut && App.matches(e, t.shortcut)) {
+        e.preventDefault();
+        this.setTool(t.id);
+        return true;
+      }
+    }
+    return false;
   }
 
   private onKeyDown(e: KeyboardEvent): void {
@@ -575,13 +610,7 @@ export class App {
 
     // Commands with modifiers first (undo, save, group...)
     if (mod) {
-      for (const c of this.commands.values()) {
-        if (c.shortcut && App.matches(e, c.shortcut)) {
-          e.preventDefault();
-          this.runCommand(c.id);
-          return;
-        }
-      }
+      this.runShortcut(e);
       return;
     }
 
@@ -597,6 +626,9 @@ export class App {
       e.preventDefault();
       return;
     }
+
+    // Ctrl (on a Mac) and Alt combinations never type a measurement
+    if ((e.ctrlKey || e.altKey) && this.runShortcut(e)) return;
 
     // Measurements box typing
     if (e.key === 'Enter') {
@@ -635,23 +667,7 @@ export class App {
       return;
     }
 
-    for (const c of this.commands.values()) {
-      if (c.shortcut && App.matches(e, c.shortcut)) {
-        e.preventDefault();
-        this.runCommand(c.id);
-        return;
-      }
-    }
-    if (e.key.length === 1 && !e.altKey) {
-      const key = e.key === ' ' ? 'SPACE' : e.key.toUpperCase();
-      for (const tool of this.tools.values()) {
-        if (tool.shortcut && tool.shortcut.toUpperCase() === key && !e.shiftKey) {
-          e.preventDefault();
-          this.setTool(tool.id);
-          return;
-        }
-      }
-    }
+    this.runShortcut(e);
   }
 
   /** Holding Shift locks the direction of the current inference (axis, parallel, or towards a point). */

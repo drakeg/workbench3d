@@ -26,6 +26,8 @@ src/
     desktop.ts     Desktop-only behaviour: save prompts on close/quit, files from Finder/Explorer,
                    the Mac Settings window, drag-and-drop to open.
     settings.ts    App preferences (not saved in models), synced across windows.
+    shortcuts.ts   Custom shortcuts: collision rules, per-OS storage. It keeps `shortcut` on each tool and
+                   command current, so read that property rather than hard-coding keys.
     clipboard.ts   Cut/Copy/Paste of geometry and groups.
   tools/           One class per tool, all implementing the Tool interface in tool.ts.
   plugins/api.ts   The add-on API and the add-on manager.

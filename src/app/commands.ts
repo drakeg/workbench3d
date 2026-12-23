@@ -9,6 +9,10 @@ import { FileTarget, openBinaryFile, openFile, saveFile, store } from './platfor
 import { importSkpModel, parseSkpFile } from '../core/importSkp';
 import { importSTL } from '../core/importStl';
 import { dialog, form } from '../ui/dialogs';
+import { shortcutsEditor } from '../ui/shortcutsEditor';
+import { collectProfiles } from '../core/profile';
+import { exportProfileDXF, exportProfileSVG, layoutProfiles, ProfileFileOptions } from '../core/exportProfile';
+import { formatLength, MM_PER_INCH } from '../core/units';
 import { connected } from '../tools/select';
 import { Group } from '../core/document';
 import { AddOnManager } from '../plugins/api';
@@ -199,6 +203,74 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
           ]);
         } catch (e) {
           app.toast(`Couldn't export shop views: ${(e as Error).message}`, 'error');
+        }
+      },
+    },
+    {
+      id: 'file.exportProfiles',
+      label: 'Export Cutting Profiles (DXF, SVG)…',
+      menu: 'File',
+      run: async () => {
+        try {
+          const faces = [...app.selection.faces];
+          const groups = app.selectedGroups();
+          const picked = faces.length > 0 || groups.length > 0;
+          const set = collectProfiles(
+            { faces: faces.length ? { group: app.context, ids: faces } : undefined, groups: picked ? groups : [app.doc.root] },
+            { isTagVisible: (tag) => app.doc.isTagVisible(tag), partName: (g) => app.doc.partName(g) },
+          );
+          const n = set.items.length;
+          const v = await form(
+            `Export ${n === 1 ? 'Cutting Profile' : `${n} Cutting Profiles`}`,
+            [
+              {
+                name: 'format',
+                label: 'File type',
+                type: 'select',
+                value: 'dxf',
+                options: [
+                  { value: 'dxf', label: 'DXF (CNC and CAD)' },
+                  { value: 'svg', label: 'SVG (laser and drawing apps)' },
+                ],
+                help: picked ? 'Exports what you selected: faces as they are, parts by their largest flat side.' : 'Nothing is selected, so every visible part is exported by its largest flat side.',
+              },
+              {
+                name: 'unit',
+                label: 'File units',
+                type: 'select',
+                value: app.doc.units.system === 'metric' ? 'mm' : 'in',
+                options: [
+                  { value: 'in', label: 'Inches' },
+                  { value: 'mm', label: 'Millimetres' },
+                ],
+              },
+              {
+                name: 'arcs',
+                label: 'Curves',
+                type: 'select',
+                value: 'arcs',
+                options: [
+                  { value: 'arcs', label: 'True arcs and circles' },
+                  { value: 'lines', label: 'Short straight lines' },
+                ],
+              },
+              { name: 'notes', label: 'Add part names and sizes', type: 'checkbox', value: false, help: 'On their own NOTES layer.' },
+            ],
+            app.doc.units,
+            'Export',
+          );
+          if (!v) return;
+          const o: ProfileFileOptions = { unit: v.unit as 'mm' | 'in', arcs: v.arcs === 'arcs', notes: !!v.notes, units: app.doc.units };
+          const ext = v.format as 'dxf' | 'svg';
+          const saved = await saveFile(`${baseName()}-profiles.${ext}`, ext === 'dxf' ? exportProfileDXF(set, o) : exportProfileSVG(set, o), [
+            { name: ext === 'dxf' ? 'DXF drawing' : 'SVG drawing', extensions: [ext] },
+          ]);
+          if (!saved) return;
+          const size = layoutProfiles(set, o);
+          const f = (x: number) => formatLength(o.unit === 'mm' ? x / MM_PER_INCH : x, app.doc.units);
+          app.toast([`Exported ${n} profile${n === 1 ? '' : 's'}, ${f(size.width)} × ${f(size.height)} overall, in ${o.unit === 'mm' ? 'millimetres' : 'inches'}.`, ...set.warnings].join(' '));
+        } catch (e) {
+          app.toast(`Couldn't export profiles: ${(e as Error).message}`, 'error');
         }
       },
     },
@@ -814,12 +886,9 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
 }
 
 export { kbd } from './os';
-import { kbd } from './os';
 
 function shortcutsDialog(app: App): void {
   const rows: string[] = [];
-  for (const t of app.tools.values()) if (t.shortcut) rows.push(`<tr><td>${t.name}</td><td><kbd>${t.shortcut}</kbd></td></tr>`);
-  for (const c of app.commands.values()) if (c.shortcut) rows.push(`<tr><td>${c.label.replace('…', '')}</td><td><kbd>${kbd(c.shortcut)}</kbd></td></tr>`);
   const nav = [
     ['Orbit', isMac ? 'Middle-drag, or ⌥-drag' : 'Middle-drag, or Alt-drag'],
     ['Pan', isMac ? 'Right-drag, ⇧+middle-drag, or ⌥⇧-drag' : 'Right-drag, Shift+middle-drag, or Alt+Shift-drag'],
@@ -829,7 +898,10 @@ function shortcutsDialog(app: App): void {
     ['Exact value', 'Just type it (e.g. 24, 48 or 3/4) then Enter'],
   ];
   for (const [a, b] of nav) rows.push(`<tr><td>${a}</td><td>${b}</td></tr>`);
-  dialog('Keyboard shortcuts', `<table class="shortcuts">${rows.join('')}</table>`, ['Close'], true);
+  const box = document.createElement('div');
+  box.append(shortcutsEditor(app));
+  box.insertAdjacentHTML('beforeend', `<h3>Mouse and drawing</h3><table class="shortcuts">${rows.join('')}</table>`);
+  dialog('Keyboard shortcuts', box, ['Close'], true);
 }
 
 function addOnManagerDialog(app: App, addOns: AddOnManager): void {

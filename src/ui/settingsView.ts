@@ -1,7 +1,7 @@
 import { App } from '../app/app';
-import { kbd } from '../app/commands';
 import { isMac, isWindows, menuLabel } from '../app/os';
 import { Settings, settings, updateSettings } from '../app/settings';
+import { shortcutsEditor } from './shortcutsEditor';
 
 /**
  * Settings, laid out the way each OS does it:
@@ -116,18 +116,6 @@ function control(row: Row): HTMLElement {
   return sel;
 }
 
-function shortcutsList(app: App): HTMLElement {
-  const table = el('table', 'shortcuts');
-  const add = (name: string, keys: string) => {
-    const tr = el('tr');
-    tr.append(el('td', '', menuLabel(name)), el('td', 'keys', keys));
-    table.append(tr);
-  };
-  for (const t of app.tools.values()) if (t.shortcut) add(t.name, kbd(t.shortcut));
-  for (const c of app.commands.values()) if (c.shortcut) add(c.label.replace('…', ''), kbd(c.shortcut));
-  return table;
-}
-
 /** Render settings into a container. `tab` picks the Mac tab to show first. */
 export function renderSettings(container: HTMLElement, app: App | null, startTab?: string): void {
   container.innerHTML = '';
@@ -138,7 +126,7 @@ export function renderSettings(container: HTMLElement, app: App | null, startTab
   const body = el('div', 'settings-body');
   const renderGroup = (g: Group, target: HTMLElement) => {
     if (g.id === 'shortcuts' && app) {
-      target.append(shortcutsList(app));
+      target.append(shortcutsEditor(app));
       return;
     }
     for (const r of g.rows) {

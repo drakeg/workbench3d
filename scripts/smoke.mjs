@@ -1125,5 +1125,85 @@ const compDim = await page.evaluate(() => {
 });
 check('dimension on a component copy follows edits to the original', compDim.len === 16 && !compDim.detached, compDim);
 
+// Cutting profiles: a real download, at true size, with the hole and the pocket told apart.
+await reset();
+await page.evaluate(() => {
+  const wb = window.workbench;
+  const V = wb.vp.target.constructor;
+  const ring = (x, r) => Array.from({ length: 24 }, (_, i) => new V(x + r * Math.cos((i * Math.PI) / 12), 6 + r * Math.sin((i * Math.PI) / 12), 0.75));
+  wb.doc.transact('Setup', () => {
+    const g = wb.doc.newGroup('Panel');
+    wb.doc.root.add(g);
+    const m = g.mesh;
+    m.pushPull(m.addPolygon([[0, 0], [24, 0], [24, 12], [0, 12]].map(([x, y]) => new V(x, y, 0))).id, -0.75);
+    m.pushPull(m.addPolygon(ring(6, 2)).id, -0.75);
+    m.pushPull(m.addPolygon(ring(16, 3)).id, -0.25);
+  });
+  window.showSaveFilePicker = undefined; // plain downloads can be read back here
+});
+const exportProfile = async (format, unit) => {
+  await page.evaluate(() => { window.workbench.runCommand('file.exportProfiles'); });
+  await page.waitForSelector('.modal form');
+  const selects = await page.$$('.modal form select');
+  await selects[0].selectOption(format);
+  await selects[1].selectOption(unit);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
+  const chunks = [];
+  for await (const c of await dl.createReadStream()) chunks.push(c);
+  await page.waitForTimeout(200); // a repeated command is ignored for a moment
+  return { name: dl.suggestedFilename(), text: Buffer.concat(chunks).toString('utf8') };
+};
+const dxf = await exportProfile('dxf', 'mm');
+check('DXF export is in millimetres with cut and pocket layers',
+  dxf.name.endsWith('-profiles.dxf') && /\$INSUNITS\r\n 70\r\n4\r\n/.test(dxf.text) && /\r\n609\.6\r\n/.test(dxf.text) && dxf.text.includes('CUT_INNER') && dxf.text.includes('POCKET_6_35MM') && dxf.text.split('\r\nCIRCLE\r\n').length === 3,
+  { name: dxf.name, length: dxf.text.length });
+const svgFile = await exportProfile('svg', 'in');
+const svgSize = await page.evaluate((text) => {
+  const d = document.createElement('div');
+  d.innerHTML = text.replace(/^<\?xml.*\?>/, '');
+  document.body.append(d);
+  const r = d.querySelector('svg').getBoundingClientRect();
+  const c = d.querySelector('#CUT_INNER circle').getBBox();
+  d.remove();
+  return { w: r.width / 96, h: r.height / 96, hole: c.width };
+}, svgFile.text);
+check('SVG export measures 24 x 12 in when the browser draws it', Math.abs(svgSize.w - 24) < 0.01 && Math.abs(svgSize.h - 12) < 0.01 && Math.abs(svgSize.hole - 4) < 0.001, svgSize);
+
+// Custom shortcuts: assign, refuse a collision, move the keys, survive a restart.
+const activeTool = () => page.evaluate(() => window.workbench.tool.id);
+const row = (id) => `.shortcuts-editor tr[data-id="${id}"]`;
+await page.keyboard.press('Escape');
+await page.evaluate(() => window.workbench.runCommand('help.shortcuts'));
+await page.click(`${row('tool:line')} .shortcut-key`);
+await page.keyboard.press('p');
+const clash = await page.textContent(`${row('tool:line')} .shortcut-note`);
+check('shortcut collision is refused and names the owner', clash.includes('Already used by Push/Pull') && (await page.evaluate(() => window.workbench.tools.get('line').shortcut)) === 'L', clash);
+await page.click(`${row('tool:line')} .shortcut-replace`);
+const swapped = await page.evaluate(() => ['line', 'pushpull'].map((t) => window.workbench.tools.get(t)?.shortcut ?? null));
+check('shortcut can be moved from the other action', swapped[0] === 'P' && swapped[1] === null, swapped);
+await page.click(`${row('command:file.import')} .shortcut-key`);
+await page.keyboard.press('Escape');
+check('Escape cancels recording and keeps the dialog open', !!(await page.$('.shortcuts-editor')) && !(await page.$('.shortcut-key.recording')));
+await page.click(`${row('tool:circle')} .shortcut-key`);
+await page.keyboard.press('Control+Alt+k');
+await page.click('.modal-footer button.primary');
+await page.keyboard.press('p');
+check('new shortcut works at once', (await activeTool()) === 'line', await activeTool());
+await page.evaluate(() => { window.workbench.doc.dirty = false; });
+await page.reload();
+await page.waitForFunction(() => window.workbench);
+await page.keyboard.press('p');
+const kept = await activeTool();
+await page.keyboard.press('Control+Alt+k');
+const kept2 = await activeTool();
+const tip = await page.getAttribute('.tool-btn[aria-label="Line"]', 'title');
+check('shortcuts survive a restart, on the toolbar too', kept === 'line' && (process.platform === 'darwin' || kept2 === 'circle') && tip === 'Line (P)', { kept, kept2, tip });
+await page.evaluate(() => window.workbench.runCommand('help.shortcuts'));
+if (process.argv[3]) await page.screenshot({ path: `${out}/shortcuts.png` });
+await page.click('.shortcuts-reset-all');
+await page.click('.modal-footer button.primary');
+await page.keyboard.press('p');
+check('Reset All brings the built-in keys back', (await activeTool()) === 'pushpull', await activeTool());
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

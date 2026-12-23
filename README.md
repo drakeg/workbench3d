@@ -51,6 +51,7 @@ Draw a rectangle, push/pull it into a board, snap to edges and midpoints, group 
 - **Views:** standard views, perspective or parallel projection, X-ray, zoom extents.
 - **File protection:** Unrecognized future-version structural fields are rejected on open instead of silently discarded, and the browser/Tauri unsaved-work prompt offers Save, Don't Save, or Cancel. Recovery data is cleared after successful save. Native Mac also checks document version and recognized fields.
 - **Files:** `.wb3d` (JSON, diff-friendly), export STL (for 3D printing, in mm), OBJ, glTF/GLB and PNG. File → Export Shop Views (PDF)… creates top/front/right orthographic wireframe projections on a letter landscape page with overall dimensions and a consistent printed 1:N scale. Print at 100% (not fit-to-page); these are reference shop views, not certified manufacturing plans. Autosave keeps your work if the tab closes.
+- **Cutting profiles for CNC and laser.** File → Export Cutting Profiles writes true-size DXF or SVG with through-cuts, pockets (depth in the layer name) and drawn lines on separate layers. See [docs/CUTTING_PROFILES.md](docs/CUTTING_PROFILES.md).
 - **Imports STL meshes.** File → Import supports binary and ASCII `.stl`, with explicit millimetre/inch choice because STL files have no standard unit metadata. Imported meshes become separate, undoable groups. STL has no part hierarchy or material metadata.
 - **Exports glTF 2.0 and GLB.** File → Export produces self-contained glTF JSON or binary GLB for other 3D tools, with nested group transforms, face colors and metre-based units (the glTF standard). Hidden groups are excluded.
 - **Ready-to-edit sample cabinet.** Add-ons → Insert Sample Cabinet… creates a 24 × 24 × 30 in six-panel plywood cabinet as one undoable operation. Open Cut List to review dimensions, layout and printable plans. This is a demo, not a fabrication specification.
@@ -106,7 +107,7 @@ cd mac && ./build.sh --open   # build and open the native Mac app (needs Xcode 2
 | Inset a face / stretch with grips | **F** / **S** |
 | Orbit / pan / zoom | middle-drag (or Option/Alt-drag) / right-drag / scroll |
 | Zoom to fit | **Shift+Z** |
-| All shortcuts | **Help → Keyboard Shortcuts** |
+| See or change shortcuts | **Help → Keyboard Shortcuts** |
 
 ## Add-ons
 
