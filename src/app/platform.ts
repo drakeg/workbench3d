@@ -20,7 +20,7 @@ export interface FileTarget {
 
 interface FileSystemFileHandleLike {
   name: string;
-  createWritable(): Promise<{ write(data: BlobPart): Promise<void>; close(): Promise<void> }>;
+  createWritable(): Promise<{ write(data: BlobPart): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }>;
   getFile(): Promise<File>;
 }
 
@@ -56,15 +56,25 @@ export async function saveFile(
   }
   const w = window as PickerWindow;
   if (target?.handle || w.showSaveFilePicker) {
+    let handle = target?.handle;
     try {
-      const handle = target?.handle ?? (await w.showSaveFilePicker!({ suggestedName, types: pickerTypes(filters) }));
-      const writable = await handle.createWritable();
-      await writable.write(data);
-      await writable.close();
-      return { name: handle.name, handle };
+      handle ??= await w.showSaveFilePicker!({ suggestedName, types: pickerTypes(filters) });
     } catch (e) {
       if ((e as DOMException)?.name === 'AbortError') return null;
-      // fall through to download (e.g. inside a sandboxed iframe)
+      // no picker here (e.g. inside a sandboxed iframe): fall through to download
+    }
+    if (handle) {
+      // A failed write is an error, not a reason to download a copy and call the file saved.
+      // The browser only replaces the file on close, so the old contents survive a failure.
+      const writable = await handle.createWritable();
+      try {
+        await writable.write(data);
+        await writable.close();
+      } catch (e) {
+        await writable.abort?.().catch(() => {});
+        throw e;
+      }
+      return { name: handle.name, handle };
     }
   }
   const blob = new Blob([data], { type: 'application/octet-stream' });
@@ -152,11 +162,13 @@ export const store = {
       return null;
     }
   },
-  set(key: string, value: string): void {
+  /** False when it could not be stored (quota, private mode). */
+  set(key: string, value: string): boolean {
     try {
       localStorage.setItem(key, value);
+      return true;
     } catch {
-      /* ignore quota / privacy errors */
+      return false;
     }
   },
   remove(key: string): void {

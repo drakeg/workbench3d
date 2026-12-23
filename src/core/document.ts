@@ -209,6 +209,8 @@ export class WorkbenchDocument {
   private redoStack: { label: string; state: string }[] = [];
   private listeners = new Set<() => void>();
   dirty = false;
+  /** Goes up with every change, so a save can tell whether the model changed while it was writing. */
+  revision = 0;
 
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -281,7 +283,7 @@ export class WorkbenchDocument {
       this.undoStack.push({ label, state: before });
       if (this.undoStack.length > 200) this.undoStack.shift();
       this.redoStack = [];
-      this.dirty = true;
+      this.markChanged();
       this.emit();
       return result;
     } catch (e) {
@@ -299,7 +301,7 @@ export class WorkbenchDocument {
         this.refreshDimensions();
         this.undoStack.push({ label, state: snapshot });
         this.redoStack = [];
-        this.dirty = true;
+        this.markChanged();
         this.emit();
       },
       cancel: () => {
@@ -307,6 +309,11 @@ export class WorkbenchDocument {
         this.emit();
       },
     };
+  }
+
+  private markChanged(): void {
+    this.dirty = true;
+    this.revision++;
   }
 
   canUndo(): boolean {
@@ -327,6 +334,7 @@ export class WorkbenchDocument {
     if (!step) return;
     this.redoStack.push({ label: step.label, state: this.serialize() });
     this.restore(step.state);
+    this.markChanged(); // it no longer matches the saved file
     this.emit();
   }
 
@@ -335,6 +343,7 @@ export class WorkbenchDocument {
     if (!step) return;
     this.undoStack.push({ label: step.label, state: this.serialize() });
     this.restore(step.state);
+    this.markChanged();
     this.emit();
   }
 

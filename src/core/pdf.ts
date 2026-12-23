@@ -72,6 +72,18 @@ export class PdfDoc {
     return this;
   }
 
+  /** A closed outline. */
+  polygon(points: readonly [number, number][], opts: { fill?: RGB; stroke?: RGB; lineWidth?: number } = {}): this {
+    const o = this.p.ops;
+    o.push('q');
+    if (opts.fill) o.push(`${color(opts.fill)} rg`);
+    if (opts.stroke) o.push(`${color(opts.stroke)} RG ${num(opts.lineWidth ?? 0.75)} w`);
+    points.forEach(([x, y], i) => o.push(`${num(x)} ${num(this.y(y))} ${i ? 'l' : 'm'}`));
+    o.push(opts.fill && opts.stroke ? 'b' : opts.fill ? 'h f' : 's');
+    o.push('Q');
+    return this;
+  }
+
   line(x1: number, y1: number, x2: number, y2: number, stroke: RGB = [0, 0, 0], lineWidth = 0.75, dash?: number[]): this {
     const d = dash ? `[${dash.map(num).join(' ')}] 0 d ` : '';
     this.p.ops.push(`q ${color(stroke)} RG ${num(lineWidth)} w ${d}${num(x1)} ${num(this.y(y1))} m ${num(x2)} ${num(this.y(y2))} l S Q`);

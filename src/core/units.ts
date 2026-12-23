@@ -138,6 +138,17 @@ function trim(v: number, decimals: number): string {
   return String(roundDisplayDecimal(v, decimals));
 }
 
+/**
+ * Format a length for an input the user can edit. Unlike formatLength it never rounds away
+ * what was typed: when the display precision can't hold the value, decimals are used instead.
+ */
+export function formatEditableLength(inches: number, units: UnitSettings = defaultUnits): string {
+  const shown = formatLength(inches, units);
+  const back = parseLength(shown, units);
+  if (back !== null && Math.abs(back - inches) < 1e-6) return shown;
+  return units.system === 'metric' ? `${trim(inches * MM_PER_INCH, 4)} mm` : `${trim(inches, 5)}"`;
+}
+
 /** Format an area given in square inches. */
 export function formatArea(sqIn: number, units: UnitSettings = defaultUnits): string {
   if (units.system === 'metric') {

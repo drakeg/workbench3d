@@ -1,5 +1,6 @@
 import { exportOBJ, exportSTL } from '../core/export';
 import { exportGLB, exportGLTF } from '../core/exportGltf';
+import { AUTOSAVE_KEY, UNREADABLE_KEY, createUnsavedGuard, recoverAutosave, unreadableWork, writeAutosave } from './recovery';
 import { exportShopDrawing } from '../core/shopDrawing';
 import { App, isMac } from './app';
 import { isDesktopApp, isWindows } from './os';
@@ -22,7 +23,6 @@ const IMPORT_FILTER = [
   { name: 'STL 3D mesh', extensions: ['stl'] },
 ];
 const MODEL_FILTER = [{ name: 'Workbench3D model', extensions: ['wb3d'] }];
-export const AUTOSAVE_KEY = 'workbench3d.autosave';
 const RECENT_KEY = 'workbench3d.recent';
 
 export function recentFiles(): { name: string; path: string }[] {
@@ -48,33 +48,40 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
   };
 
   const save = async (as: boolean): Promise<boolean> => {
+    const revision = app.doc.revision;
     const t = await saveFile(`${baseName()}.wb3d`, JSON.stringify(app.doc.toJSON(), null, 1), MODEL_FILTER, as ? null : target);
     if (!t) return false;
     target = t.handle || t.path ? t : null;
-    app.doc.dirty = false;
+    // an edit made while the file was being written is not in it
+    app.doc.dirty = app.doc.revision !== revision;
     setName(t.name);
     if (t.path) addRecent(t.name, t.path);
-    store.remove(AUTOSAVE_KEY);
+    if (!app.doc.dirty) store.remove(AUTOSAVE_KEY);
     app.toast(`Saved ${t.name}`);
     return true;
   };
 
-  const confirmDiscard = async (): Promise<boolean> => {
-    if (!app.doc.dirty) return true;
-    const choice = await dialog(
-      'Unsaved changes',
-      '<p>Save the current model before continuing?</p>',
-      ['Cancel', "Don't Save", 'Save'],
-    );
-    if (choice === "Don't Save") return true;
-    if (choice !== 'Save') return false;
+  const saveOrExplain = async (as: boolean): Promise<void> => {
     try {
-      return await save(false);
-    } catch (error) {
-      app.toast(`Couldn't save model: ${(error as Error).message}. Your work is still open.`, 'error');
-      return false;
+      await save(as);
+    } catch (e) {
+      app.toast(`Couldn't save model: ${(e as Error).message ?? e}. Your work is still open.`, 'error');
     }
   };
+
+  const confirmDiscard = createUnsavedGuard({
+    isDirty: () => app.doc.dirty,
+    ask: async () => {
+      const choice = await dialog(
+        'Unsaved changes',
+        '<p>Save the current model before continuing?</p>',
+        ['Cancel', "Don't Save", 'Save'],
+      );
+      return choice === 'Save' ? 'save' : choice === "Don't Save" ? 'discard' : 'cancel';
+    },
+    save: () => save(false),
+    onError: (e) => app.toast(`Couldn't save model: ${(e as Error).message ?? e}. Your work is still open.`, 'error'),
+  });
 
   const cmds: Parameters<App['registerCommand']>[0][] = [
     // ----- File
@@ -126,7 +133,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
         return items;
       },
     },
-    { id: 'file.save', label: 'Save', menu: 'File', shortcut: 'Mod+S', run: async () => { await save(false); } },
+    { id: 'file.save', label: 'Save', menu: 'File', shortcut: 'Mod+S', run: async () => { await saveOrExplain(false); } },
     // Mac apps duplicate a document rather than "Save As"
     { id: 'file.saveAs', label: isMac ? 'Duplicate…' : 'Save As…', menu: 'File', shortcut: 'Mod+Shift+S', run: async () => { await save(true); } },
     {
@@ -197,6 +204,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
           const bytes = exportShopDrawing(app.doc.root, baseName(), (tag) => app.doc.isTagVisible(tag), {
             units: app.doc.units,
             partName: (g) => app.doc.partName(g),
+            section: app.doc.sections.find((x) => x.active) ?? null,
           });
           await saveFile(`${baseName()}-shop-views.pdf`, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, [
             { name: 'Printable shop views', extensions: ['pdf'] },
@@ -771,6 +779,8 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
     target = t.handle || t.path ? t : null;
     setName(t.name);
     if (t.path) addRecent(t.name, t.path);
+    // the model it replaced was saved or given up, so it must not come back at the next start
+    store.remove(AUTOSAVE_KEY);
     app.vp.zoomExtents(app.modelBounds());
   }
 
@@ -876,13 +886,23 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
 
   // keep an autosave so a closed tab or crash doesn't lose work
   let timer = 0;
+  let warned = false;
+  const autosave = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!app.doc.dirty) return;
+    const ok = writeAutosave(store, app.fileName, app.doc.toJSON());
+    if (!ok && !warned) app.toast('This model couldn’t be autosaved (browser storage is full or blocked). Save it to a file to keep your work.', 'error');
+    warned = !ok;
+  };
   app.on('change', () => {
     clearTimeout(timer);
-    if (!app.doc.dirty) return;
-    timer = window.setTimeout(() => {
-      if (app.doc.dirty) store.set(AUTOSAVE_KEY, JSON.stringify({ name: app.fileName, doc: app.doc.toJSON() }));
-    }, 800);
+    timer = app.doc.dirty ? window.setTimeout(autosave, 800) : 0;
   });
+  // closing or switching away inside that delay must not lose the last edit
+  const flush = () => { if (timer) autosave(); };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 }
 
 export { kbd } from './os';
@@ -949,17 +969,27 @@ function esc(s: string): string {
 }
 
 export function restoreAutosave(app: App): boolean {
-  const raw = store.get(AUTOSAVE_KEY);
-  if (!raw) return false;
-  try {
-    const { name, doc } = JSON.parse(raw);
-    if (!doc?.root || (doc.root.mesh.faces.length === 0 && doc.root.children.length === 0 && doc.root.mesh.lines.length === 0)) return false;
-    app.doc.load(JSON.stringify(doc));
-    app.doc.dirty = true;
-    app.fileName = name ?? 'Untitled';
-    return true;
-  } catch {
-    return false;
-  }
+  const r = recoverAutosave(store, (text) => app.doc.load(text));
+  if (r.status !== 'restored') return false;
+  app.doc.dirty = true;
+  app.fileName = r.name;
+  return true;
 }
 
+/** Offer the work an earlier start could not open. It stays in storage until a copy is saved. */
+export async function offerUnreadableWork(app: App): Promise<void> {
+  const work = unreadableWork(store);
+  if (!work) return;
+  const choice = await dialog(
+    'Recovered work needs attention',
+    '<p>Workbench3D found unsaved work it can’t open, possibly from a newer version. It has been kept. Save a copy so you can open it after updating.</p>',
+    ['Keep for Later', 'Save a Copy…'],
+  );
+  if (choice !== 'Save a Copy…') return;
+  try {
+    const ext = work.name.split('.').pop()!;
+    if (await saveFile(work.name, work.text, [{ name: 'Recovered work', extensions: [ext] }])) store.remove(UNREADABLE_KEY);
+  } catch (e) {
+    app.toast(`Couldn't save the copy: ${(e as Error).message ?? e}. The recovered work is still kept.`, 'error');
+  }
+}
