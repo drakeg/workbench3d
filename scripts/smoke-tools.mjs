@@ -202,7 +202,9 @@ const pictureDiff = (a, b) => {
   }
   return { max, mean: +(sum / x.length).toFixed(3) };
 };
-const LIMIT = { max: 9, mean: 0.4 };
+// max catches a lost, moved or repainted part; mean allows the faint ground grid to be drawn a little
+// differently (0.5 between two Chrome builds) but not a change of shade across the view.
+const LIMIT = { max: 9, mean: 1 };
 const same = (d) => d.max <= LIMIT.max && d.mean <= LIMIT.mean;
 
 async function open(from) {
