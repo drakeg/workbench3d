@@ -71,7 +71,7 @@ Axes: **red = X**, **green = Y**, **blue = Z (up)**.
 
 ### Groups and attributes
 
-Each part should be its own group so it stays separate and shows up in the cut list. `group.attributes` is free-form data saved with the model, which is handy for species, finish, part numbers or supplier SKUs. The Cut List reads `attributes.material`.
+Each part should be its own group so it stays separate and shows up in the cut list. `group.attributes` is free-form data saved with the model, which is handy for species, finish, part numbers or supplier SKUs. The Cut List reads `attributes.material`, `attributes.stock`, `attributes.edgeBand` (inches of banded edge) and `attributes.machining` (joints and drilling: `{ size, ops }`, see `MachiningOp` in `src/core/joinery.ts`).
 
 ### Working with raw geometry
 
