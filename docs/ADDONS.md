@@ -50,7 +50,7 @@ Axes: **red = X**, **green = Y**, **blue = Z (up)**.
 | `api.setSelection({ faces?, edges?, groups? })` | Select by id. |
 | `api.setTool(id)` | Switch tools (`select`, `line`, `rect`, `circle`, `pushpull`, `move`, `rotate`, `tape`, `eraser`, `paint`, `orbit`, `pan`, `zoom`). |
 | `api.transact(label, fn)` | Run `fn` as one undo step. If it throws, the change is rolled back. **Wrap every model change in this.** |
-| `api.createBox(opts)` | A rectangular solid in its own group. `width` (red), `depth` (green), `height` (blue), `origin`, `name`, `color`, `attributes`, `parent`. |
+| `api.createBox(opts)` | A rectangular solid in its own group. `width` (red), `depth` (green), `height` (blue), `origin`, `name`, `color`, `attributes`, `parent`, `component`. |
 | `api.createExtrusion(opts)` | A 2D `profile` (with optional `holes`) pushed to `length` along `axis` (`'x'`, `'y'` or `'z'`). Ideal for tube, trim, extrusions. |
 | `api.registerCommand({ id, label, menu?, shortcut?, run, enabled?, context? })` | Adds a menu item. Default menu is **Add-ons**. Shortcuts look like `"Mod+Shift+K"` (Mod = ⌘ on Mac, Ctrl elsewhere). `context: true` also shows it in the right-click menu whenever `enabled()` returns true. |
 | `api.registerTool(tool)` | Adds a toolbar tool. See below. |
@@ -64,6 +64,7 @@ Axes: **red = X**, **green = Y**, **blue = Z (up)**.
 
 ### Components, tags and other model data
 
+- **Repeated parts:** pass `component: 'Side'` to `createBox` or `createExtrusion`. Parts made with the same component name and the same size become copies of one component, so editing one edits them all and the cut list counts them on one line. A different size with the same name gets its own component. For groups you build yourself, call `api.doc.shareComponent(group, 'Side')` after adding the group to the model.
 - `api.doc.makeComponent(context, faceIds, edgeKeys, groups, name)` / `api.doc.groupToComponent(group)` turn geometry or a group into a component; `api.doc.instances(componentId)` lists its copies. Copy an instance with `api.doc.duplicateGroup(g)`; edits made inside any instance are mirrored to the others.
 - `group.tag = 'Cabinets'` puts a part on a tag (add `{ name, visible }` to `api.doc.tags` first).
 - `api.doc.guides`, `api.doc.dimensions`, `api.doc.sections` and `api.doc.scenes` are plain arrays of JSON objects (see `src/core/document.ts`); change them inside `api.transact`.

@@ -27,8 +27,10 @@ End-to-end test (drives the real UI in headless Chrome):
 
 ```bash
 npm run build && npx vite preview --port 4173 &
-CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node scripts/smoke.mjs
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm run smoke
 ```
+
+`npm run smoke` includes `scripts/smoke-tools.mjs`, which works every modelling tool and compares the result with `tests/snapshots/tools.json`. If you change a tool's result on purpose, run `npm run smoke:update` and check the difference in the pull request. `npx vitest run -u` does the same for the SketchUp import snapshots. `npm run bench` times 50, 300 and 1000 part models: see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 Preview Mac or Windows conventions in any browser: `http://localhost:5173/?platform=mac` or `?platform=windows`, plus `&theme=dark`.
 

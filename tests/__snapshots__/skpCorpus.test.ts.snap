@@ -1,0 +1,629 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`WB-024: SketchUp import corpus, classic files > annotated matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [
+    {
+      "dir": [
+        1,
+        0,
+        0,
+      ],
+      "point": [
+        0,
+        -5,
+        0,
+      ],
+    },
+    {
+      "dir": undefined,
+      "point": [
+        1,
+        2,
+        3,
+      ],
+    },
+  ],
+  "model": [
+    {
+      "bounds": "0 0 0 to 26 6 6",
+      "colors": [],
+      "faces": 0,
+      "name": "annotated",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 6 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "name": "Tagged",
+          "tag": "Hardware",
+        },
+        {
+          "bounds": "10 0 0 to 16 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "name": "On hidden tag",
+          "tag": "Notes",
+        },
+        {
+          "bounds": "20 0 0 to 26 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "hidden": true,
+          "name": "Hidden",
+        },
+      ],
+    },
+  ],
+  "scenes": [
+    {
+      "hiddenTags": [],
+      "name": "Front",
+      "position": [
+        0,
+        -100,
+        10,
+      ],
+      "target": [
+        0,
+        0,
+        10,
+      ],
+    },
+    {
+      "hiddenTags": [
+        "Hardware",
+      ],
+      "name": "No hardware",
+      "position": [
+        80,
+        -80,
+        60,
+      ],
+      "target": [
+        0,
+        0,
+        0,
+      ],
+    },
+  ],
+  "skipped": [
+    "dimensions",
+    "section planes",
+    "text",
+  ],
+  "tags": [
+    "Hardware",
+    "Notes (hidden)",
+  ],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, classic files > cutouts matches its model snapshot 1`] = `
+{
+  "components": [],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 0 0 to 48 24 5",
+      "colors": [
+        "none",
+      ],
+      "faces": 1,
+      "lines": 2,
+      "name": "cutouts",
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, classic files > nested matches its model snapshot 1`] = `
+{
+  "components": [
+    "Cabinet",
+    "Drawer",
+    "Front",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "99.25 37.5 10 to 118 49.5 26",
+      "colors": [],
+      "faces": 0,
+      "name": "nested",
+      "parts": [
+        {
+          "bounds": "99.25 37.5 10 to 118 49.5 26",
+          "colors": [],
+          "component": "Cabinet",
+          "faces": 0,
+          "name": "Cabinet",
+          "parts": [
+            {
+              "bounds": "99.25 37.5 20 to 118 49.5 26",
+              "colors": [
+                "none",
+              ],
+              "component": "Drawer",
+              "faces": 6,
+              "name": "Top drawer",
+              "parts": [
+                {
+                  "bounds": "99.25 37.5 20 to 100 49.5 26",
+                  "colors": [
+                    "none",
+                  ],
+                  "component": "Front",
+                  "faces": 6,
+                  "name": "Front",
+                },
+              ],
+            },
+            {
+              "bounds": "99.25 37.5 10 to 118 49.5 16",
+              "colors": [
+                "none",
+              ],
+              "component": "Drawer",
+              "faces": 6,
+              "name": "Bottom drawer",
+              "parts": [
+                {
+                  "bounds": "99.25 37.5 10 to 100 49.5 16",
+                  "colors": [
+                    "none",
+                  ],
+                  "component": "Front",
+                  "faces": 6,
+                  "name": "Front",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, classic files > paint matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 0 0 to 15 5 5",
+      "colors": [],
+      "faces": 0,
+      "name": "paint",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 5 5 5",
+          "colors": [
+            "#c8a064",
+            "none",
+          ],
+          "component": "Block",
+          "faces": 2,
+          "name": "Unpainted",
+        },
+        {
+          "bounds": "10 0 0 to 15 5 5",
+          "colors": [
+            "#143cc8",
+            "#c8a064",
+          ],
+          "component": "Block",
+          "faces": 2,
+          "name": "Painted",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, classic files > transforms matches its model snapshot 1`] = `
+{
+  "components": [
+    "Board",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "-10 -10 0 to 44 64 10.866",
+      "colors": [],
+      "faces": 0,
+      "name": "transforms",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 10 4 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Plain",
+        },
+        {
+          "bounds": "40 -10 0 to 44 0 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Turned",
+        },
+        {
+          "bounds": "-10 20 0 to 0 24 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Mirrored",
+        },
+        {
+          "bounds": "0 40 0 to 20 44 3",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Stretched",
+        },
+        {
+          "bounds": "-0.5 60 5 to 8.66 64 10.866",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Tilted",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > annotated matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [
+    {
+      "dir": [
+        1,
+        0,
+        0,
+      ],
+      "point": [
+        0,
+        -5,
+        0,
+      ],
+    },
+    {
+      "dir": undefined,
+      "point": [
+        1,
+        2,
+        3,
+      ],
+    },
+  ],
+  "model": [
+    {
+      "bounds": "0 0 0 to 26 6 6",
+      "colors": [],
+      "faces": 0,
+      "name": "annotated",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 6 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "name": "Tagged",
+          "tag": "Hardware",
+        },
+        {
+          "bounds": "10 0 0 to 16 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "name": "On hidden tag",
+          "tag": "Notes",
+        },
+        {
+          "bounds": "20 0 0 to 26 6 6",
+          "colors": [
+            "none",
+          ],
+          "component": "Block",
+          "faces": 6,
+          "hidden": true,
+          "name": "Hidden",
+        },
+      ],
+    },
+  ],
+  "scenes": [
+    {
+      "hiddenTags": [],
+      "name": "Front",
+      "position": [
+        0,
+        -100,
+        10,
+      ],
+      "target": [
+        0,
+        0,
+        10,
+      ],
+    },
+    {
+      "hiddenTags": [
+        "Hardware",
+      ],
+      "name": "No hardware",
+      "position": [
+        80,
+        -80,
+        60,
+      ],
+      "target": [
+        0,
+        0,
+        0,
+      ],
+    },
+  ],
+  "skipped": [
+    "dimensions",
+    "section planes",
+    "text",
+  ],
+  "tags": [
+    "Hardware",
+    "Notes (hidden)",
+  ],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > cutouts matches its model snapshot 1`] = `
+{
+  "components": [],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 0 0 to 48 24 5",
+      "colors": [
+        "none",
+      ],
+      "faces": 1,
+      "lines": 2,
+      "name": "cutouts",
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > nested matches its model snapshot 1`] = `
+{
+  "components": [
+    "Cabinet",
+    "Drawer",
+    "Front",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "99.25 37.5 10 to 118 49.5 26",
+      "colors": [],
+      "faces": 0,
+      "name": "nested",
+      "parts": [
+        {
+          "bounds": "99.25 37.5 10 to 118 49.5 26",
+          "colors": [],
+          "component": "Cabinet",
+          "faces": 0,
+          "name": "Cabinet",
+          "parts": [
+            {
+              "bounds": "99.25 37.5 20 to 118 49.5 26",
+              "colors": [
+                "none",
+              ],
+              "component": "Drawer",
+              "faces": 6,
+              "name": "Top drawer",
+              "parts": [
+                {
+                  "bounds": "99.25 37.5 20 to 100 49.5 26",
+                  "colors": [
+                    "none",
+                  ],
+                  "component": "Front",
+                  "faces": 6,
+                  "name": "Front",
+                },
+              ],
+            },
+            {
+              "bounds": "99.25 37.5 10 to 118 49.5 16",
+              "colors": [
+                "none",
+              ],
+              "component": "Drawer",
+              "faces": 6,
+              "name": "Bottom drawer",
+              "parts": [
+                {
+                  "bounds": "99.25 37.5 10 to 100 49.5 16",
+                  "colors": [
+                    "none",
+                  ],
+                  "component": "Front",
+                  "faces": 6,
+                  "name": "Front",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > paint matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 0 0 to 15 5 5",
+      "colors": [],
+      "faces": 0,
+      "name": "paint",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 5 5 5",
+          "colors": [
+            "#c8a064",
+            "none",
+          ],
+          "component": "Block",
+          "faces": 2,
+          "name": "Unpainted",
+        },
+        {
+          "bounds": "10 0 0 to 15 5 5",
+          "colors": [
+            "#143cc8",
+            "#c8a064",
+          ],
+          "component": "Block",
+          "faces": 2,
+          "name": "Painted",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > transforms matches its model snapshot 1`] = `
+{
+  "components": [
+    "Board",
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "-10 -10 0 to 44 64 10.866",
+      "colors": [],
+      "faces": 0,
+      "name": "transforms",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 10 4 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Plain",
+        },
+        {
+          "bounds": "40 -10 0 to 44 0 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Turned",
+        },
+        {
+          "bounds": "-10 20 0 to 0 24 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Mirrored",
+        },
+        {
+          "bounds": "0 40 0 to 20 44 3",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Stretched",
+        },
+        {
+          "bounds": "-0.5 60 5 to 8.66 64 10.866",
+          "colors": [
+            "none",
+          ],
+          "component": "Board",
+          "faces": 6,
+          "name": "Tilted",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;

@@ -12,7 +12,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "smoke": "node scripts/smoke.mjs && node scripts/smoke-platform.mjs",
+    "smoke": "node scripts/smoke.mjs && node scripts/smoke-platform.mjs && node scripts/smoke-tools.mjs",
+    "smoke:update": "node scripts/smoke-tools.mjs --update",
+    "bench": "node scripts/bench.mjs",
     "version": "node scripts/sync-version.mjs",
     "release:patch": "npm version patch --no-git-tag-version",
     "release:minor": "npm version minor --no-git-tag-version"
