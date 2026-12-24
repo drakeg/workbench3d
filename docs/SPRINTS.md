@@ -13,7 +13,7 @@
 | 05 — Geometry tools | Jan 14–27, 2027 | Add path-based shaping for fabrication | WB-007, WB-010 | Delivered early — [PR #99](https://github.com/drakeg/workbench3d/pull/99) and [PR #100](https://github.com/drakeg/workbench3d/pull/100) merged; Mac parity pending |
 | 06 — Workflow and interoperability | Jan 28–Feb 10, 2027 | Expand CNC export and efficient editing | WB-011, WB-009 | Delivered early — [PR #101](https://github.com/drakeg/workbench3d/pull/101) merged; Mac parity pending |
 | 07 — Peer-driven safety and correctness | Next ready hardening track (dates TBD) | Prevent data loss, wrong measurements, stale scenes and broken cutting plans | WB-017, WB-018, WB-019, WB-020, WB-022, WB-023 | Web complete — [PR #102](https://github.com/drakeg/workbench3d/pull/102) merged; Mac parity and packaged desktop close/quit check pending |
-| 08 — Parts and regression coverage | After 07, overlapping work permitted | Reliable instance quantities and reproducible workflows | WB-021, WB-024, WB-033 | Web items in review — PR @@; Mac coverage pending |
+| 08 — Parts and regression coverage | After 07, overlapping work permitted | Reliable instance quantities and reproducible workflows | WB-021, WB-024, WB-033 | Web items in review — [PR #103](https://github.com/drakeg/workbench3d/pull/103); Mac coverage pending |
 | 09 — Material efficiency | After 08 | Reuse offcuts and produce realistic cabinet purchase estimates | WB-026, WB-027, WB-028 | Proposed |
 | 10 — Fabrication documents | After 09 | Build instructions, layout sheets, section styles and manufacturing exports | WB-029, WB-030, WB-031, WB-032, WB-038 | Proposed |
 | 11 — Automation and interchange | After 10 | Safe agent interfaces and richer imported file fidelity | WB-025, WB-035 | Proposed |
@@ -70,9 +70,9 @@
 **Exit:** six P1 stories merged separately with native/browser tests where applicable; no false production-readiness claims.
 
 ## Sprint 08 — Components, importer and performance
-- **WB-021:** component-aware cabinet/agent-created parts; grouped quantities, drag-to-reparent and undo tests. Cabinet parts and Outliner drag merged in PRs #74 and #76. **In review:** PR @@ — parts made by add-ons can share a component by name and size (`component` in the add-on API), used by Insert Lumber quantities and the example cabinet.
-- **WB-024:** first-party SKP synthetic fixtures, full tool keyboard/pointer smoke and visual/model snapshots. **In review:** PR @@ — five synthetic SketchUp models in both file families (2017 and earlier, 2021 and later), cut-off files, and a browser run of 18 modelling tools plus orbit, pan and zoom with exact Undo/Redo and stored model and picture snapshots. The fixtures are written and read by the same library (openskp), so they don't replace trying files saved by SketchUp itself. Remaining: native Mac tool coverage.
-- **WB-033:** benchmark 50/300/1000 parts, verify budget trend and record platform constraints. **In review:** PR @@ — seven timed steps with a CI budget and growth limit; baselines and limits in [PERFORMANCE.md](PERFORMANCE.md). Remaining: packaged desktop and Mac measurements.
+- **WB-021:** component-aware cabinet/agent-created parts; grouped quantities, drag-to-reparent and undo tests. Cabinet parts and Outliner drag merged in PRs #74 and #76. **In review:** [PR #103](https://github.com/drakeg/workbench3d/pull/103) — parts made by add-ons can share a component by name and size (`component` in the add-on API), used by Insert Lumber quantities and the example cabinet.
+- **WB-024:** first-party SKP synthetic fixtures, full tool keyboard/pointer smoke and visual/model snapshots. **In review:** [PR #103](https://github.com/drakeg/workbench3d/pull/103) — five synthetic SketchUp models in both file families (2017 and earlier, 2021 and later), cut-off files, and a browser run of 18 modelling tools plus orbit, pan and zoom with exact Undo/Redo and stored model and picture snapshots. The fixtures are written and read by the same library (openskp), so they don't replace trying files saved by SketchUp itself. Remaining: native Mac tool coverage.
+- **WB-033:** benchmark 50/300/1000 parts, verify budget trend and record platform constraints. **In review:** [PR #103](https://github.com/drakeg/workbench3d/pull/103) — seven timed steps with a CI budget and growth limit; baselines and limits in [PERFORMANCE.md](PERFORMANCE.md). Remaining: packaged desktop and Mac measurements.
 **Exit:** component instances and cut list agree; import and edit regressions fail CI; benchmarks publish baselines.
 
 ## Sprint 09 — Stock reuse and cabinet joinery
@@ -112,7 +112,7 @@
 | 05 | [PR #99](https://github.com/drakeg/workbench3d/pull/99) and [PR #100](https://github.com/drakeg/workbench3d/pull/100) merged | vitest 208/208, smoke 89/89, platform smoke 26/26 locally | Mac parity for rooms, Follow Me and 3-point arc | Next: WB-011 DXF/SVG export |
 | 06 | [PR #101](https://github.com/drakeg/workbench3d/pull/101) merged | vitest 233/233, smoke 97/97, platform smoke 26/26 locally | Mac parity for profiles and shortcuts; try a DXF in real CAM software | Next: Sprint 07 carryovers (WB-017, WB-019, WB-020, WB-022, WB-023) |
 | 07 | [PR #102](https://github.com/drakeg/workbench3d/pull/102) merged; earlier increments merged | vitest 255/255, smoke 106/106, platform smoke 26/26 locally | Mac parity for WB-018, WB-019, WB-020, WB-022; packaged desktop close/quit check | Next: Sprint 08 (WB-024 import and tool fixtures, WB-033 benchmarks) |
-| 08 | PR @@ (in review) | vitest 287/287, smoke 106/106, platform smoke 26/26, tool smoke 131/131, benchmarks in budget locally | Mac tool coverage; desktop and Mac benchmarks | Next: Sprint 09 (WB-026, WB-027, WB-028) |
+| 08 | [PR #103](https://github.com/drakeg/workbench3d/pull/103) (in review) | vitest 287/287, smoke 106/106, platform smoke 26/26, tool smoke 132/132, benchmarks in budget locally | Mac tool coverage; desktop and Mac benchmarks | Next: Sprint 09 (WB-026, WB-027, WB-028) |
 
 Use actual merged PR links and CI results here rather than guessed outcomes. Move unfinished work forward intentionally; urgent P0/P1 work may displace planned features.
 
