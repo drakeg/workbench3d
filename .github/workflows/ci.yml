@@ -35,10 +35,8 @@ jobs:
           CHROME_PATH=$(which google-chrome) node scripts/smoke-platform.mjs http://localhost:4173/
           CHROME_PATH=$(which google-chrome) node scripts/smoke-tools.mjs http://localhost:4173/ .
       - name: Large-model benchmarks stay in budget
-        run: |
-          npx vite preview --port 4174 &
-          sleep 3
-          CHROME_PATH=$(which google-chrome) node scripts/bench.mjs http://localhost:4174/ --json bench.json
+        # uses the preview server the smoke test step started
+        run: CHROME_PATH=$(which google-chrome) node scripts/bench.mjs http://localhost:4173/ --json bench.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
