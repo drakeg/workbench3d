@@ -1,6 +1,9 @@
 import type { AddOn, WorkbenchAPI } from '../src/plugins/api';
 import type { Group } from '../src/core/document';
-import { LayoutResult, boardWidthFor, layoutParts, placementOutline } from '../src/core/cutlayout';
+import { LayoutPart, LayoutResult, StockPiece, StockSize, boardWidthFor, placementOutline } from '../src/core/cutlayout';
+import { Machining, describeOp, holeCount, machiningIsCurrent, readMachining, shopLength } from '../src/core/joinery';
+import { Offcut, OffcutPlan, Strips, addOffcut, bandingPlan, glueStrips, keptLeftovers, offcutsFor, planWithOffcuts, rackAfterCut, readOffcuts, writeOffcuts } from '../src/core/offcuts';
+import { cabinetHardware, cabinetNotes, recipeOf } from '../src/core/cabinetBuilder';
 import { CutListRow, cutListCells, precisionNote, rowBoardFeet } from '../src/core/cutlistTable';
 import { NestingSettings, readNestingSettings } from '../src/core/nestingSettings';
 import { Notch, findNotch } from '../src/core/notch';
@@ -21,6 +24,10 @@ export interface Row extends CutListRow {
   stock: string;
   band: number;
   notch: Notch | null;
+  /** Joints and drilling recorded on the part. */
+  machining: Machining | null;
+  /** The part was resized after its joinery was worked out. */
+  stale: boolean;
 }
 
 /** Parts of one material and thickness, cut from the same kind of stock. */
@@ -35,6 +42,8 @@ export interface StockGroup {
   length: number;
   /** MDF and similar have no grain, so parts may turn. */
   grainless: boolean;
+  /** Steel and similar, cut from sticks: never glued up. */
+  metal: boolean;
 }
 
 export interface Settings extends NestingSettings {
@@ -72,9 +81,12 @@ export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
     const name = api.doc.partName(g);
     const band = Number(g.attributes.edgeBand) || 0;
     const notch = findNotch(g.mesh);
-    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band) && sameNotch(r.notch, notch));
+    const machining = readMachining(g.attributes.machining);
+    const stale = !!machining && !machiningIsCurrent(machining, g.mesh);
+    const ops = machining ? JSON.stringify(machining.ops) : '';
+    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band) && sameNotch(r.notch, notch) && r.stale === stale && (r.machining ? JSON.stringify(r.machining.ops) : '') === ops);
     if (existing) existing.qty++;
-    else rows.push({ name, material, stock, t, w, l, qty: 1, band, notch });
+    else rows.push({ name, material, stock, t, w, l, qty: 1, band, notch, machining, stale });
   }
   rows.sort((a, b) => a.material.localeCompare(b.material) || b.t - a.t || b.l - a.l);
   return rows;
@@ -97,6 +109,7 @@ export function stockGroups(rows: Row[], settings: Settings, fmt: (n: number) =>
         width: 48,
         length: 96,
         grainless: /mdf|particle|melamine|hardboard/i.test(`${r.stock} ${r.material}`),
+        metal: false,
       };
       groups.set(key, g);
     }
@@ -104,17 +117,19 @@ export function stockGroups(rows: Row[], settings: Settings, fmt: (n: number) =>
   }
   for (const g of groups.values()) {
     const metal = g.rows.some((r) => /steel|alumin|metal|tube|angle|channel/i.test(`${r.stock} ${r.material}`));
+    g.metal = metal;
     if (metal) {
       // bar stock and tube come in 20' sticks, cut to length (no grain, but a profile can't turn)
       g.kind = 'board';
       g.width = Math.max(...g.rows.map((r) => r.w));
       g.length = 240;
     }
-    // wide parts can't come from boards
-    else if (g.kind === 'board' && g.rows.some((r) => r.w > 11.25 + 1e-6)) g.kind = 'sheet';
+    // wide parts can't come from boards unless they are glued up from strips
+    else if (g.kind === 'board' && !settings.glue.enabled && g.rows.some((r) => r.w > 11.25 + 1e-6)) g.kind = 'sheet';
     if (g.kind === 'board' && !metal) {
-      g.width = boardWidthFor(Math.max(...g.rows.map((r) => r.w)));
-      const longest = Math.max(...g.rows.map((r) => r.l));
+      const single = g.rows.map((r) => r.w).filter((w) => !settings.glue.enabled || w <= 11.25 + 1e-6);
+      g.width = boardWidthFor(single.length ? Math.max(...single) : 7.25);
+      const longest = Math.max(...g.rows.map((r) => r.l + (r.w > g.width + 1e-6 ? settings.glue.oversize : 0)));
       g.length = [96, 120, 144, 192].find((L) => L >= longest - 1e-6) ?? Math.ceil(longest / 12) * 12;
     }
     const saved = settings.stock[g.key];
@@ -133,20 +148,69 @@ function costEstimate(groups: StockGroup[], layouts: LayoutResult[], settings: S
   })));
 }
 
-export function layoutGroup(g: StockGroup, s: Settings): LayoutResult {
+/** Strips a wide part is glued from on this stock, or null when it comes out of one piece. */
+export function stripsFor(g: StockGroup, r: Row, s: Settings): Strips | null {
+  return g.kind === 'board' && !g.metal ? glueStrips({ width: r.w, length: r.l }, g.width - 2 * s.margin, s.glue) : null;
+}
+
+/** Parts on stock, offcuts first, with what would be needed without them. */
+export function planGroup(g: StockGroup, s: Settings, rack: readonly Offcut[] = []): OffcutPlan {
   const stock = { width: g.width, length: g.length };
   try {
-    return layoutParts(
-      g.rows.map((r) => ({ name: r.name, width: r.w, length: r.l, qty: r.qty, notch: r.notch, canRotate: g.grainless || !s.respectGrain })),
-      stock,
-      { kerf: s.kerf, margin: s.margin },
-    );
+    const parts = g.rows.map((r): LayoutPart => {
+      const strips = stripsFor(g, r, s);
+      const canRotate = g.grainless || !s.respectGrain;
+      return strips
+        ? { name: `${r.name} strip`, width: strips.width, length: strips.length, qty: r.qty * strips.count, canRotate }
+        : { name: r.name, width: r.w, length: r.l, qty: r.qty, notch: r.notch, canRotate };
+    });
+    return planWithOffcuts(parts, stock, { kerf: s.kerf, margin: s.margin }, s.useOffcuts ? offcutsFor(rack, g.material, g.t) : []);
   } catch (e) {
     // A setting this stock can't take (a trim margin wider than the board, say) must leave the
     // dialog usable so it can be corrected; the parts are reported as unplaced.
     const reason = (e as Error).message;
-    return { stock, pieces: [], tooBig: g.rows.flatMap((r) => Array.from({ length: r.qty }, () => ({ name: r.name, width: r.w, length: r.l, reason }))) };
+    const tooBig = g.rows.flatMap((r) => Array.from({ length: r.qty }, () => ({ name: r.name, width: r.w, length: r.l, reason })));
+    return { layout: { stock, pieces: [], offcutPieces: [], tooBig }, withoutOffcuts: { pieces: 0, unplaced: tooBig.length } };
   }
+}
+
+export const layoutGroup = (g: StockGroup, s: Settings): LayoutResult => planGroup(g, s).layout;
+
+/** What the offcut rack saves on each kind of stock, in words. Money only where there is a price. */
+export function savingsLines(groups: StockGroup[], plans: OffcutPlan[], s: Settings): string[] {
+  const now = costEstimate(groups, plans.map((p) => p.layout), s);
+  return groups.flatMap((g, i) => {
+    const { layout, withoutOffcuts: plain } = plans[i];
+    const used = layout.offcutPieces.length;
+    if (!used) return [];
+    const placed = layout.offcutPieces.reduce((n, p) => n + p.placements.length, 0);
+    const from = `${g.label}: ${placed} part${placed === 1 ? '' : 's'} from ${used} offcut${used === 1 ? '' : 's'}`;
+    const saved = plain.pieces - layout.pieces.length;
+    if (plain.unplaced > layout.tooBig.length) return [`${from}, including ${plain.unplaced - layout.tooBig.length} that new stock can’t hold`];
+    if (saved < 1) return [`${from}, but you buy the same amount of stock`];
+    const line = now.lines[i];
+    const before = line.unitPrice === null ? null : estimateStockCost([{ ...line, count: plain.pieces }]).lines[0].extended;
+    const noun = `${saved} ${g.kind}${saved === 1 ? '' : 's'}`;
+    return [`${from}, ${noun} fewer to buy${before === null || line.extended === null ? ' (no price entered)' : `, saving ${money(Math.round((before - line.extended) * 100) / 100)}`}`];
+  });
+}
+
+/** Hardware and checks from the cabinets in the model. */
+export function shopNotes(doc: WorkbenchAPI['doc']): { hardware: { name: string; qty: number }[]; notes: string[] } {
+  const hardware = new Map<string, number>();
+  const notes = new Set<string>();
+  for (const g of doc.root.walk()) {
+    const recipe = g === doc.root ? null : recipeOf(g);
+    if (!recipe || !doc.isGroupShown(g)) continue;
+    // a recipe from a damaged file mustn't stop the cut list
+    try {
+      for (const h of cabinetHardware(recipe)) hardware.set(h.name, (hardware.get(h.name) ?? 0) + h.qty);
+      for (const n of cabinetNotes(recipe)) notes.add(n);
+    } catch {
+      /* not a usable recipe */
+    }
+  }
+  return { hardware: [...hardware].map(([name, qty]) => ({ name, qty })), notes: [...notes] };
 }
 
 // ---------- drawings ----------
@@ -155,14 +219,14 @@ const WOOD = '#ead7b0';
 const WOOD_RGB: RGB = [0.918, 0.843, 0.69];
 
 /** One piece of stock as SVG, length running left to right. */
-function pieceSvg(lay: LayoutResult, i: number, fmt: (n: number) => string, maxWidthPx = 640): string {
-  const { width: W, length: L } = lay.stock;
+function pieceSvg(stock: StockSize, piece: StockPiece, label: string, fmt: (n: number) => string, maxWidthPx = 640): string {
+  const { width: W, length: L } = stock;
   const scale = Math.min(maxWidthPx / L, 220 / W);
   // Boards are drawn at least 28 px tall so their labels are readable (only across, never along).
   const sy = Math.max(scale, 28 / W);
   const pw = L * scale;
   const ph = W * sy;
-  const rects = lay.pieces[i].placements
+  const rects = piece.placements
     .map((p) => {
       const x = p.y * scale;
       const y = p.x * sy;
@@ -183,11 +247,25 @@ function pieceSvg(lay: LayoutResult, i: number, fmt: (n: number) => string, maxW
       }<title>${esc(label)}: ${esc(size)}${p.rotated ? ' (turned)' : ''}</title></g>`;
     })
     .join('');
-  return `<svg class="cut-sheet" viewBox="-1 -1 ${pw + 2} ${ph + 2}" width="${pw + 2}" height="${ph + 2}" role="img" aria-label="Stock piece ${i + 1}">
+  return `<svg class="cut-sheet" viewBox="-1 -1 ${pw + 2} ${ph + 2}" width="${pw + 2}" height="${ph + 2}" role="img" aria-label="${esc(label)}">
     <rect x="0" y="0" width="${pw}" height="${ph}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>${rects}</svg>`;
 }
 
-export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s: Settings, fmt: (n: number) => string, title: string, precision = ''): Uint8Array {
+/** Extra lines for the printed plan. */
+export interface ShopSheet {
+  /** Lengths in joinery notes, finer than the cut list's. */
+  fmt?: (n: number) => string;
+  savings?: string[];
+  hardware?: { name: string; qty: number }[];
+  notes?: string[];
+}
+
+const bandText = (b: { net: number; buy: number; rolls: number; material: string; thickness: number }, s: Settings, fmt: (n: number) => string) =>
+  `Edge banding for ${b.material || 'unnamed material'} ${fmt(b.thickness)}: ${b.net.toFixed(1)} ft of edges, buy ${b.buy.toFixed(1)} ft with ${s.bandWaste}% extra (${b.rolls} roll${b.rolls === 1 ? '' : 's'} of ${s.bandRoll} ft)`;
+
+const stripText = (r: Row, x: Strips, fmt: (n: number) => string) => `${r.name}: glue up from ${x.count} strips ${fmt(x.width)} × ${fmt(x.length)}, then trim to ${fmt(r.w)} × ${fmt(r.l)}`;
+
+export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Row[], s: Settings, fmt: (n: number) => string, title: string, precision = '', shop: ShopSheet = {}): Uint8Array {
   const estimate = costEstimate(groups, layouts, s);
   const pdf = new PdfDoc();
   const M = 36;
@@ -249,12 +327,32 @@ export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Ro
   y += 16;
   pdf.text('Stock to buy', M, y, { size: 12, bold: true });
   y += 16;
-  const bandFt = totalBandFeet(rows);
-  if (bandFt > 0) {
-    pdf.text(`Edge banding: ${bandFt.toFixed(1)} ft`, M, y, { size: 10 });
-    y += 14;
-  }
+  const room = (h: number) => {
+    if (y + h <= PH - 30) return;
+    footer(pageNo++);
+    pdf.page(PW, PH);
+    y = M + 10;
+  };
+  const wrap = (text: string, size: number, color: RGB = ink, indent = 0) => {
+    let line = '';
+    const flush = () => {
+      room(size + 4);
+      pdf.text(line, M + indent, y, { size, color });
+      y += size + 4;
+    };
+    for (const word of text.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && textWidth(next, size) > PW - 2 * M - indent) {
+        flush();
+        line = word;
+      } else line = next;
+    }
+    flush();
+  };
+  for (const b of bandingPlan(rows, s.bandWaste, s.bandRoll)) wrap(bandText(b, s, fmt), 10);
+  for (const line of shop.savings ?? []) wrap(line, 10);
   groups.forEach((g, i) => {
+    room(14);
     const lay = layouts[i];
     const n = lay.pieces.length;
     const avg = n ? lay.pieces.reduce((a, p) => a + p.used, 0) / n : 0;
@@ -262,11 +360,44 @@ export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Ro
     pdf.text(`${g.label}: ${what}  (${Math.round(avg * 100)}% used)`, M, y, { size: 10 });
     y += 14;
     for (const b of lay.tooBig) {
+      room(13);
       pdf.text(`  ${b.name} (${fmt(b.length)} × ${fmt(b.width)}) — ${b.reason}`, M, y, { size: 9, color: [0.7, 0.1, 0.1] });
       y += 13;
     }
+    for (const r of g.rows) {
+      const strips = stripsFor(g, r, s);
+      if (strips) wrap(stripText(r, strips, shop.fmt ?? fmt), 9, muted, 10);
+    }
   });
   footer(pageNo++);
+
+  const machined = rows.filter((r) => r.machining);
+  if (machined.length || shop.hardware?.length || shop.notes?.length) {
+    pdf.page(PW, PH);
+    pdf.text('Joinery and drilling', M, M + 8, { size: 16, bold: true });
+    y = M + 30;
+    for (const r of machined) {
+      room(40);
+      pdf.text(`${r.qty} × ${r.name}  (${fmt(r.t)} × ${fmt(r.w)} × ${fmt(r.l)})`, M, y, { size: 10, bold: true });
+      y += 14;
+      if (r.stale) wrap(STALE, 9, [0.7, 0.1, 0.1], 10);
+      for (const o of r.machining!.ops) wrap(describeOp(o, shop.fmt ?? fmt), 9, ink, 10);
+      y += 4;
+    }
+    if (shop.hardware?.length) {
+      room(40);
+      pdf.text('Hardware', M, y + 4, { size: 12, bold: true });
+      y += 20;
+      for (const h of shop.hardware) wrap(`${h.qty} × ${h.name}`, 10);
+    }
+    if (shop.notes?.length) {
+      room(40);
+      pdf.text('Check before cutting', M, y + 4, { size: 12, bold: true });
+      y += 20;
+      for (const n of shop.notes) wrap(n, 9);
+    }
+    footer(pageNo++);
+  }
 
   // A separate pricing page avoids truncating longer cut lists.
   pdf.page(PW, PH);
@@ -289,18 +420,22 @@ export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Ro
   let yy = PH; // start a new page
   groups.forEach((g, gi) => {
     const lay = layouts[gi];
-    const { width: W, length: L } = lay.stock;
+    const all = [
+      ...lay.offcutPieces.map((piece, i) => ({ piece, stock: piece.offcut as StockSize, title: `offcut ${i + 1} of ${lay.offcutPieces.length}, ${fmt(piece.offcut.width)} × ${fmt(piece.offcut.length)}` })),
+      ...lay.pieces.map((piece, i) => ({ piece, stock: lay.stock, title: `${g.kind === 'sheet' ? 'sheet' : 'board'} ${i + 1} of ${lay.pieces.length}` })),
+    ];
+    all.forEach(({ piece, stock, title: what }) => {
+    const { width: W, length: L } = stock;
     const scale = Math.min((PW - 2 * M) / L, g.kind === 'sheet' ? (PH - 2 * M - 60) / W : 1e9);
     const sy = Math.max(scale, 26 / W); // boards at least 26 pt tall so labels fit
     const h = W * sy;
-    lay.pieces.forEach((piece, pi) => {
       if (yy + h + 40 > PH - 30) {
         pdf.page(PW, PH);
         footer(pageNo++);
         yy = M;
       }
       const used = Math.round(piece.used * 100);
-      pdf.text(`${g.label}: ${g.kind === 'sheet' ? 'sheet' : 'board'} ${pi + 1} of ${lay.pieces.length}  (${used}% used)`, M, yy + 10, { size: 10, bold: true });
+      pdf.text(`${g.label}: ${what}  (${used}% used)`, M, yy + 10, { size: 10, bold: true });
       const top = yy + 18;
       pdf.rect(M, top, L * scale, h, { stroke: [0.3, 0.3, 0.3], lineWidth: 0.75 });
       for (const p of piece.placements) {
@@ -327,12 +462,37 @@ export function buildPdf(groups: StockGroup[], layouts: LayoutResult[], rows: Ro
   return pdf.bytes();
 }
 
+const STALE = 'This part was resized after its joinery was worked out. Redo the joint or measure again before cutting.';
+
+/** Joinery, hardware, savings and allowances as CSV sections under the cut list. */
+export function shopCsv(rows: Row[], groups: StockGroup[], s: Settings, shop: ShopSheet): string {
+  const q = (v: string) => '"' + v.replace(/"/g, '""') + '"';
+  const n = (v: number | undefined) => (v === undefined ? '' : v.toFixed(4));
+  const out: string[] = [];
+  const machined = rows.filter((r) => r.machining);
+  if (machined.length) {
+    out.push('', 'Qty,Part,Operation,Face,Width or diameter (in),Depth (in),Length (in),From,Offset (in),From (2),Offset 2 (in),Count,Spacing (in),Clearance included (in),For,Check');
+    for (const r of machined) for (const o of r.machining!.ops) out.push([
+      r.qty, q(r.name), o.kind, q(o.face), n(o.width), n(o.depth), o.length ? n(o.length) : '', q(o.from), n(o.offset), q(o.from2 ?? ''), n(o.offset2),
+      o.count ?? 1, n(o.spacing), n(o.fit), q(o.note ?? ''), r.stale ? q(STALE) : '',
+    ].join(','));
+  }
+  const glued = groups.flatMap((g) => g.rows.flatMap((r) => { const x = stripsFor(g, r, s); return x ? [[q(r.name), r.qty * x.count, n(x.width), n(x.length)].join(',')] : []; }));
+  if (glued.length) out.push('', 'Glue-up part,Strips,Strip width (in),Strip length (in)', ...glued);
+  const band = bandingPlan(rows, s.bandWaste, s.bandRoll);
+  if (band.length) out.push('', 'Banding for,Edge (in),Edges (ft),Buy (ft),Rolls', ...band.map((b) => [q(b.material), n(b.thickness), b.net.toFixed(2), b.buy.toFixed(2), b.rolls].join(',')));
+  if (shop.hardware?.length) out.push('', 'Hardware,Qty', ...shop.hardware.map((h) => `${q(h.name)},${h.qty}`));
+  if (shop.savings?.length) out.push('', 'Offcut savings', ...shop.savings.map(q));
+  if (shop.notes?.length) out.push('', 'Check before cutting', ...shop.notes.map(q));
+  return out.length ? `\n${out.join('\n')}` : '';
+}
+
 // ---------- the dialog ----------
 
 const cutlist: AddOn = {
   id: 'workbench.cutlist',
   name: 'Cut List',
-  version: '2.0.0',
+  version: '2.1.0',
   description: 'Lists every part with its thickness × width × length, lays the parts out on sheets and boards (with saw kerf and grain), and exports a printable cutting plan (PDF) and CSV.',
   activate(api) {
     const load = (): Settings => {
@@ -350,9 +510,18 @@ const cutlist: AddOn = {
       }
     };
     const save = (s: Settings) => api.storage.set('settings', JSON.stringify({
-      version: 2, kerf: s.kerf, margin: s.margin, respectGrain: s.respectGrain, stock: s.stock, ...writeStockQuotes(s.quotes),
+      version: 2, kerf: s.kerf, margin: s.margin, respectGrain: s.respectGrain, stock: s.stock, useOffcuts: s.useOffcuts, minOffcut: s.minOffcut, glue: s.glue, bandWaste: s.bandWaste, bandRoll: s.bandRoll, ...writeStockQuotes(s.quotes),
       priceMeta: s.meta, staleDays: s.staleDays,
     }));
+
+    const loadRack = (): Offcut[] => {
+      try {
+        return readOffcuts(JSON.parse(api.storage.get('offcuts') ?? 'null'));
+      } catch {
+        return [];
+      }
+    };
+    const saveRack = (rack: readonly Offcut[]) => api.storage.set('offcuts', JSON.stringify(writeOffcuts(rack)));
 
     const run = async () => {
       const rows = collectRows(api);
@@ -365,7 +534,17 @@ const cutlist: AddOn = {
       const precision = precisionNote(api.units.settings());
       const settings = load();
       let groups = stockGroups(rows, settings, f);
-      let layouts = groups.map((g) => layoutGroup(g, settings));
+      let rack = loadRack();
+      // set while this cut is recorded: the plan keeps using the rack as it was before the cut
+      let before: Offcut[] | null = null;
+      const plan = () => groups.map((g) => planGroup(g, settings, before ?? rack));
+      let plans = plan();
+      let layouts = plans.map((p) => p.layout);
+      const { hardware, notes } = shopNotes(api.doc);
+      const exact = (n: number) => shopLength(n, api.units.settings());
+      const sheet = (): ShopSheet => ({ fmt: exact, savings: savingsLines(groups, plans, settings), hardware, notes });
+      const machined = rows.filter((r) => r.machining);
+      const holes = machined.reduce((n, r) => n + r.qty * holeCount(r.machining!.ops), 0);
       let estimate = costEstimate(groups, layouts, settings);
       // a unit chosen while the price is blank; session-only so a re-render keeps the selection
       const pendingUnits = new Map<string, PriceUnit>();
@@ -382,6 +561,7 @@ const cutlist: AddOn = {
         <div class="segmented" role="tablist">
           <button role="tab" data-tab="parts" aria-selected="true">Parts</button>
           <button role="tab" data-tab="layout" aria-selected="false">Layout</button>
+          <button role="tab" data-tab="joinery" aria-selected="false">Joinery</button>
         </div>
         <section data-panel="parts">
           <table class="cutlist">
@@ -400,14 +580,75 @@ const cutlist: AddOn = {
             <label>Trim each edge <input name="margin" type="text" value="${esc(edit(settings.margin))}" size="6"></label>
             <label class="check"><input name="grain" type="checkbox" ${settings.respectGrain ? 'checked' : ''}> Keep grain along each part's length</label>
           </div>
+          <details class="cut-extra"><summary>Glue-ups and edge banding</summary>
+            <div class="cut-settings">
+              <label class="check"><input name="glue" type="checkbox" ${settings.glue.enabled ? 'checked' : ''}> Glue up parts wider than the board from strips</label>
+              <label>Jointing, each edge <input name="jointing" type="text" value="${esc(edit(settings.glue.jointing))}" size="6"></label>
+              <label>Panel oversize <input name="oversize" type="text" value="${esc(edit(settings.glue.oversize))}" size="6"></label>
+              <label>Narrowest strip <input name="minStrip" type="text" value="${esc(edit(settings.glue.minStrip))}" size="6"></label>
+              <label>Extra banding % <input name="bandWaste" type="number" min="0" max="100" step="1" value="${settings.bandWaste}"></label>
+              <label>Banding roll, ft <input name="bandRoll" type="number" min="1" max="5000" step="1" value="${settings.bandRoll}"></label>
+            </div>
+          </details>
+          <details class="cut-extra cut-rack-box"><summary>Offcut rack</summary>
+            <div class="cut-settings">
+              <label class="check"><input name="useOffcuts" type="checkbox" ${settings.useOffcuts ? 'checked' : ''}> Use offcuts before new stock</label>
+              <label>Keep leftovers at least <input name="minWidth" type="text" value="${esc(edit(settings.minOffcut.width))}" size="6" aria-label="Smallest leftover width"></label>
+              × <input name="minLength" type="text" value="${esc(edit(settings.minOffcut.length))}" size="6" aria-label="Smallest leftover length">
+            </div>
+            <div class="cut-rack"></div>
+          </details>
+          <div class="cut-savings" aria-live="polite"></div>
           <div class="cut-groups"></div>
           <div class="cut-estimate" aria-live="polite"></div>
           <p class="muted">Prices are in USD per sheet or board, per board foot, or per linear foot of the purchased stock (board feet = actual thickness × stock width × stock length ÷ 144). They are saved in this browser for each stock size, with the date and source, and exclude tax, shipping, labor and hardware. A blank price is unknown, not free. Use Export prices to back up or share your price book, and Import prices to load a supplier quote (CSV). Check-price links only open a store search; Workbench3D never fetches retailer prices.</p>
+        </section>
+        <section data-panel="joinery" hidden>
+          ${machined.length
+            ? `<p class="muted">${holes ? `${holes} holes to drill. ` : ''}Distances are to the near side of a cut and to the centre of a hole.</p>
+              ${machined.map((r) => `<div class="cut-joinery"><strong>${r.qty} × ${esc(r.name)}</strong> <span class="muted">${esc(f(r.t))} × ${esc(f(r.w))} × ${esc(f(r.l))}</span>
+                ${r.stale ? `<p class="error">${esc(STALE)}</p>` : ''}
+                <ul>${r.machining!.ops.map((o) => `<li>${esc(describeOp(o, exact))}</li>`).join('')}</ul></div>`).join('')}`
+            : '<p>No joints or drilling yet. Choose dados or hardware in the Cabinet Builder, or select two touching parts and use Add Joint….</p>'}
+          ${hardware.length ? `<h3>Hardware</h3><ul>${hardware.map((h) => `<li>${h.qty} × ${esc(h.name)}</li>`).join('')}</ul>` : ''}
+          ${notes.length ? `<h3>Check before cutting</h3><ul class="cut-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
         </section>`;
 
       const groupsEl = root.querySelector<HTMLElement>('.cut-groups')!;
       const estimateEl = root.querySelector<HTMLElement>('.cut-estimate')!;
+      const savingsEl = root.querySelector<HTMLElement>('.cut-savings')!;
+      const rackEl = root.querySelector<HTMLElement>('.cut-rack')!;
+      const renderRack = () => {
+        const g = groups[0];
+        rackEl.innerHTML = `
+          ${rack.length
+            ? `<table class="cutlist compact"><thead><tr><th>Qty</th><th>Material</th><th>T</th><th>W</th><th>L</th><th></th></tr></thead><tbody>${rack
+                .map((o) => `<tr><td>${o.qty}</td><td>${esc(o.material)}</td><td>${esc(f(o.thickness))}</td><td>${esc(f(o.width))}</td><td>${esc(f(o.length))}</td><td>${before ? '' : `<button type="button" data-action="rack-remove" data-id="${esc(o.id)}" aria-label="Remove one ${esc(o.material)} offcut ${esc(f(o.width))} × ${esc(f(o.length))}">Remove one</button>`}</td></tr>`).join('')}</tbody></table>`
+            : '<p class="muted">The rack is empty. Add pieces you have, or record a cut to keep its leftovers.</p>'}
+          ${before ? '' : `<div class="cut-settings">
+            <label>Material <input name="rackMaterial" type="text" size="10" value="${esc(g?.material ?? '')}"></label>
+            <label>T <input name="rackT" type="text" size="6" value="${esc(g ? edit(g.t) : '')}" aria-label="Offcut thickness"></label>
+            <label>W <input name="rackW" type="text" size="6" aria-label="Offcut width, across the grain"></label>
+            <label>L <input name="rackL" type="text" size="6" aria-label="Offcut length, along the grain"></label>
+            <label>Qty <input name="rackQty" type="number" min="1" max="999" step="1" value="1"></label>
+            <button type="button" data-action="rack-add">Add offcut</button>
+          </div>`}
+          <p><button type="button" data-action="rack-record">${before ? 'Undo recorded cut' : 'Record this cut'}</button>
+          <span class="muted">${before ? 'The rack shows what is left after this cut. The plan below still shows the cut itself.' : 'After cutting: takes the used offcuts off the rack and adds the leftovers worth keeping.'} The rack is saved in this browser, not in the model.</span></p>`;
+      };
+      const setRack = (next: Offcut[]) => {
+        rack = next;
+        saveRack(rack);
+        renderRack();
+        recompute();
+      };
       const updateEstimate = () => {
+        const kept = layouts.reduce((n, l) => n + keptLeftovers(l, settings.minOffcut).length, 0);
+        savingsEl.innerHTML = [
+          ...bandingPlan(rows, settings.bandWaste, settings.bandRoll).map((b) => bandText(b, settings, f)),
+          ...savingsLines(groups, plans, settings),
+          ...(kept ? [`${kept} leftover${kept === 1 ? '' : 's'} worth keeping after this cut`] : []),
+        ].map((l) => `<p>${esc(l)}.</p>`).join('');
         estimate = costEstimate(groups, layouts, settings);
         estimateEl.textContent = estimate.grandTotal === null
           ? `Quoted subtotal ${money(estimate.quotedSubtotal)} — incomplete: ${estimate.missingQuotes} unquoted stock group(s), ${estimate.unplacedParts} unplaced part(s).`
@@ -468,7 +709,9 @@ const cutlist: AddOn = {
               </div>
               ${priceMetaHtml(g, qk)}
               ${lay.tooBig.map((b) => `<p class="error">${esc(b.name)} (${f(b.length)} × ${f(b.width)}) — ${esc(b.reason)}.</p>`).join('')}
-              ${lay.pieces.map((_, pi) => pieceSvg(lay, pi, f)).join('')}
+              ${g.rows.map((r) => { const x = stripsFor(g, r, settings); return x ? `<p class="muted">${esc(stripText(r, x, exact))}.</p>` : ''; }).join('')}
+              ${lay.offcutPieces.map((p, pi) => `<p class="muted">Offcut ${f(p.offcut.width)} × ${f(p.offcut.length)}</p>${pieceSvg(p.offcut, p, `Offcut ${pi + 1}`, f)}`).join('')}
+              ${lay.pieces.map((p, pi) => pieceSvg(lay.stock, p, `Stock piece ${pi + 1}`, f)).join('')}
             </div>`;
           })
           .join('');
@@ -487,7 +730,8 @@ const cutlist: AddOn = {
         const start = focused?.selectionStart ?? null;
         const end = focused?.selectionEnd ?? null;
         groups = stockGroups(rows, settings, f);
-        layouts = groups.map((g) => layoutGroup(g, settings));
+        plans = plan();
+        layouts = plans.map((p) => p.layout);
         render();
         if (focused) {
           const group = key === undefined ? root : [...groupsEl.querySelectorAll<HTMLElement>('.cut-group')]
@@ -502,6 +746,7 @@ const cutlist: AddOn = {
         }
       };
       render();
+      renderRack();
 
       root.querySelectorAll<HTMLButtonElement>('[role=tab]').forEach((b) =>
         b.addEventListener('click', () => {
@@ -520,6 +765,21 @@ const cutlist: AddOn = {
         if (t.name === 'kerf' || t.name === 'margin') {
           settings[t.name] = len(t.value, settings[t.name]);
         }
+        else if (t.name.startsWith('rack')) return; // read when the offcut is added
+        else if (t.name === 'jointing' || t.name === 'oversize' || t.name === 'minStrip') {
+          settings.glue[t.name] = Math.min({ jointing: 1, oversize: 12, minStrip: 48 }[t.name], len(t.value, settings.glue[t.name]));
+          t.value = edit(settings.glue[t.name]);
+        } else if (t.name === 'minWidth' || t.name === 'minLength') {
+          const side = t.name === 'minWidth' ? 'width' : 'length';
+          settings.minOffcut[side] = Math.min(1000, len(t.value, settings.minOffcut[side]));
+          t.value = edit(settings.minOffcut[side]);
+        } else if (t.name === 'bandWaste' || t.name === 'bandRoll') {
+          const n = Number(t.value);
+          const [low, high] = t.name === 'bandWaste' ? [0, 100] : [1, 5000];
+          if (t.value.trim() && Number.isFinite(n) && n >= low && n <= high) settings[t.name] = n;
+          else t.value = String(settings[t.name]);
+        } else if (t.name === 'glue') settings.glue.enabled = (t as HTMLInputElement).checked;
+        else if (t.name === 'useOffcuts') settings.useOffcuts = (t as HTMLInputElement).checked;
         else if (t.name === 'grain') settings.respectGrain = (t as HTMLInputElement).checked;
         else {
           const key = t.closest<HTMLElement>('.cut-group')?.dataset.key;
@@ -578,6 +838,36 @@ const cutlist: AddOn = {
       root.addEventListener('focusout', (e) => {
         const t = e.target as HTMLInputElement;
         if (t.name === 'kerf' || t.name === 'margin') t.value = edit(settings[t.name]);
+      });
+
+      root.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action^=rack-]');
+        if (!btn) return;
+        if (btn.dataset.action === 'rack-remove') {
+          setRack(rack.map((o) => (o.id === btn.dataset.id ? { ...o, qty: o.qty - 1 } : o)).filter((o) => o.qty > 0));
+        } else if (btn.dataset.action === 'rack-add') {
+          const field = (name: string) => rackEl.querySelector<HTMLInputElement>(`input[name=${name}]`)!.value;
+          const [thickness, width, length] = ['rackT', 'rackW', 'rackL'].map((n) => api.units.parse(field(n)) ?? 0);
+          try {
+            if (!field('rackMaterial').trim()) throw new Error('Name the offcut’s material, the same as in the cut list.');
+            setRack(addOffcut(rack, { material: field('rackMaterial'), thickness, width, length, qty: Number(field('rackQty')) }));
+          } catch (err) {
+            api.ui.toast((err as Error).message, 'error');
+          }
+        } else if (before) {
+          const restored = before;
+          before = null;
+          setRack(restored);
+        } else {
+          try {
+            const next = rackAfterCut(rack, groups.map((g, i) => ({ material: g.material, thickness: g.t, layout: layouts[i] })), settings.minOffcut);
+            before = rack;
+            setRack(next);
+            api.ui.toast('Cut recorded. The offcut rack is up to date.');
+          } catch (err) {
+            api.ui.toast((err as Error).message, 'error');
+          }
+        }
       });
 
       root.addEventListener('click', async (e) => {
@@ -640,11 +930,11 @@ const cutlist: AddOn = {
           continue;
         }
         if (choice === 'Download CSV') {
-          const csv = exportCutListCsv(rows, estimate, f, precision);
+          const csv = exportCutListCsv(rows, estimate, f, precision) + shopCsv(rows, groups, settings, sheet());
           api.ui.download('cut-list.csv', csv);
         } else if (choice === 'Download PDF') {
           const title = api.modelName();
-          const bytes = buildPdf(groups, layouts, rows, settings, f, title, precision);
+          const bytes = buildPdf(groups, layouts, rows, settings, f, title, precision, sheet());
           api.ui.download('cutting-plan.pdf', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
         } else break;
       }

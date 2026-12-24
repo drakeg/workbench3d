@@ -15,7 +15,7 @@ const color = (c: RGB) => c.map((v) => num(Math.max(0, Math.min(1, v)))).join(' 
 
 /** Text for a PDF string in WinAnsi: ASCII as is, a few typographic characters mapped, the rest dropped. */
 function pdfText(s: string): string {
-  const map: Record<string, string> = { '×': 'x', '″': '"', '′': "'", '–': '-', '—': '-', '½': '1/2', '¼': '1/4', '¾': '3/4', '°': ' deg', '²': '2', '…': '...', '·': '-' };
+  const map: Record<string, string> = { '×': 'x', '″': '"', '′': "'", '–': '-', '—': '-', '½': '1/2', '¼': '1/4', '¾': '3/4', '°': ' deg', '²': '2', '…': '...', '·': '-', '’': "'", '‘': "'", '“': '"', '”': '"' };
   let out = '';
   for (const ch of s) {
     const c = map[ch] ?? ch;

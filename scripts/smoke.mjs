@@ -706,6 +706,104 @@ check('imports a SketchUp file as one group with its components and tags',
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/skp-import.png` });
 
+// WB-026/027/028: a cabinet with dados, mortised doors and drilling, through the real dialogs.
+await reset();
+await page.evaluate(() => { window.workbench.runCommand('cabinet.build'); });
+await page.waitForSelector('.cabinet-builder');
+const cb = (name) => page.locator(`.cabinet-builder [name=${name}]`);
+await cb('joinery').selectOption('dado');
+await cb('backJoint').selectOption('groove');
+await cb('backThickness').fill('1/2');
+await cb('hardware').check();
+await cb('doorStyle').selectOption('shaker');
+await cb('doorJoint').selectOption('mortise');
+await cb('bottomRailWidth').fill('3');
+check('cabinet builder shows the exact fit clearance', /^(1\/64"|0\.0156\d*")$/.test(await cb('fitClearance').inputValue()), await cb('fitClearance').inputValue());
+check('cabinet builder previews hardware and checks', /Concealed hinge/.test(await page.locator('.cb-summary').innerText()) && /Measure yours/.test(await page.locator('.cb-summary').innerText()));
+await page.screenshot({ path: `${out}/cabinet-joinery-dialog.png` });
+await page.click('.modal-footer button.primary');
+await page.waitForFunction(() => window.workbench.doc.root.children[0]?.children.length > 6);
+const joined = await page.evaluate(() => {
+  const cab = window.workbench.doc.root.children[0];
+  const find = (n) => cab.children.find((g) => g.name === n);
+  return { recipe: cab.attributes.cabinet, sideFaces: find('Left side').mesh.faces.size, ops: find('Left side').attributes.machining.ops.length, door: find('Door').children.map((g) => g.name) };
+});
+check('dados are cut into the sides and the recipe is kept', joined.recipe.joinery === 'dado' && joined.recipe.backThickness === 0.5 && joined.sideFaces > 6 && joined.ops >= 6 && joined.door.includes('Hinge stile'), joined);
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Hide door', () => { d.root.children[0].children.find((g) => g.name === 'Door').hidden = true; }); });
+await page.waitForTimeout(150);
+await page.screenshot({ path: `${out}/cabinet-dados.png` });
+await page.evaluate(() => window.workbench.doc.undo());
+await page.evaluate(() => { window.workbench.runCommand('cutlist.show'); });
+await page.click('.cutlist-view [data-tab=joinery]');
+const joineryText = await page.locator('.cutlist-view [data-panel=joinery]').innerText();
+check('cut list has a Joinery tab with dados, mortises, drilling and hardware',
+  ['Rabbet', 'Groove', 'Mortise', 'Tenon', 'Drill 35 mm', 'from bottom edge', 'Shelf pin', 'Check before cutting'].every((t) => joineryText.includes(t)), joineryText.slice(0, 300));
+await page.screenshot({ path: `${out}/cutlist-joinery.png` });
+
+// The offcut rack: add a piece, see it used, record the cut, undo it, and find it again on reopening.
+await page.click('.cutlist-view [data-tab=layout]');
+await page.click('.cut-rack-box summary');
+const plySheets = () => page.locator('.cut-group').filter({ hasText: 'Plywood 1/2"' }).locator('.cut-sheet').count();
+const rackRows = () => page.locator('.cut-rack tbody tr').allInnerTexts();
+await page.fill('[name=rackMaterial]', 'plywood');
+await page.fill('[name=rackT]', '1/2');
+await page.fill('[name=rackW]', '24');
+await page.fill('[name=rackL]', '50');
+await page.click('[data-action=rack-add]');
+const savings = await page.locator('.cut-savings').innerText();
+check('an offcut takes the back and saves a sheet', /1 part from 1 offcut, 1 sheet fewer to buy/.test(savings) && await plySheets() === 1, savings);
+check('edge banding shows the allowance and rolls', /ft of edges, buy .* ft with 10% extra \(\d+ rolls? of 25 ft\)/.test(savings), savings);
+await page.locator('.cut-rack-box').scrollIntoViewIfNeeded();
+await page.screenshot({ path: `${out}/cutlist-offcuts.png` });
+await page.click('[data-action=rack-record]');
+const recorded = await rackRows();
+check('recording the cut takes the offcut away and keeps leftovers', recorded.length > 0 && !recorded.some((r) => /4' 2"|50"/.test(r) && /24"|2' 0"/.test(r)) && await plySheets() === 1, recorded);
+await page.click('[data-action=rack-record]');
+check('a recorded cut can be undone', (await rackRows()).length === 1, await rackRows());
+const [shopCsvFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Download CSV")')]);
+const shopCsvText = await (await import('node:fs')).promises.readFile(await shopCsvFile.path(), 'utf8');
+check('the CSV lists operations, hardware and savings', /,mortise,/.test(shopCsvText) && shopCsvText.includes('Hardware,Qty') && shopCsvText.includes('Offcut savings'));
+await page.waitForTimeout(200);
+if (!await page.locator('.cutlist-view').count()) await page.evaluate(() => { window.workbench.runCommand('cutlist.show'); });
+await page.waitForSelector('.cutlist-view');
+const [planFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
+await (await import('node:fs')).promises.copyFile(await planFile.path(), `${out}/cabinet-plan.pdf`);
+const planText = (await (await import('node:fs')).promises.readFile(`${out}/cabinet-plan.pdf`)).toString('latin1');
+check('the PDF has a joinery page and the offcut diagram', planText.includes('Joinery and drilling') && planText.includes('offcut 1 of 1'));
+await page.keyboard.press('Escape');
+check('the rack is saved between sessions', await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('workbench.cutlist.offcuts') && JSON.parse(localStorage[k]).offcuts.length === 1)));
+await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/workbench\.(cutlist\.offcuts|cabinet-builder\.last)$/.test(k)) localStorage.removeItem(k); });
+
+// Add Joint on two hand-made parts
+await reset();
+const jointIds = await page.evaluate(() => {
+  const app = window.workbench;
+  const V = app.vp.target.constructor;
+  const board = (name, at, [w, d, h]) => {
+    const g = app.doc.newGroup(name);
+    const f = g.mesh.addPolygon([new V(0, 0, 0), new V(w, 0, 0), new V(w, d, 0), new V(0, d, 0)]);
+    g.mesh.pushPull(f.id, -h);
+    g.matrix.makeTranslation(...at);
+    app.doc.root.add(g);
+    return g.id;
+  };
+  return app.doc.transact('Boards', () => [board('Stile', [0, 0, 0], [2.5, 0.75, 30]), board('Rail', [2.5, 0, 5], [15, 0.75, 3])]);
+});
+await page.evaluate((groups) => { window.workbench.setSelection({ groups }); window.workbench.runCommand('joinery.add'); }, jointIds);
+await page.locator('.modal select').selectOption('mortise');
+await page.click('.modal-footer button:text("Next")');
+await page.waitForSelector('.modal-footer button:text("Add Joint")');
+await page.click('.modal-footer button:text("Add Joint")');
+await page.waitForFunction((id) => window.workbench.doc.findGroup(id).attributes.machining, jointIds[0]);
+const joint = await page.evaluate((ids) => {
+  const [a, b] = ids.map((id) => window.workbench.doc.findGroup(id));
+  const s = b.worldBounds();
+  return { faces: a.mesh.faces.size, rail: +(s.max.x - s.min.x).toFixed(4), undo: window.workbench.doc.undoLabel(), kinds: [a, b].map((g) => g.attributes.machining.ops[0].kind) };
+}, jointIds);
+check('Add Joint cuts a mortise and tenon as one undo step', joint.faces > 6 && joint.rail === 16 && joint.undo === 'Add Joint' && joint.kinds.join() === 'mortise,tenon', joint);
+await page.evaluate(() => window.workbench.doc.undo());
+check('undo removes the joint from both parts', await page.evaluate((ids) => ids.every((id) => { const g = window.workbench.doc.findGroup(id); return g.mesh.faces.size === 6 && !g.attributes.machining; }), jointIds));
+
 // SMB demo: users can generate an editable cabinet and inspect its cut-list layout.
 await reset();
 await page.evaluate(() => window.workbench.runCommand('cabinet-demo.insert'));

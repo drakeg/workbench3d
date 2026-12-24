@@ -875,6 +875,29 @@ table.shortcuts td:last-child {
   color: #c62828;
   margin: 4px 0;
 }
+.cut-extra {
+  margin-bottom: 10px;
+}
+.cut-extra summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.cut-savings p {
+  margin: 4px 0;
+}
+.cut-joinery {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.cut-joinery ul,
+.cut-notes {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.cut-joinery .error {
+  color: #c62828;
+  margin: 4px 0;
+}
 .cut-sheet {
   display: block;
   max-width: 100%;

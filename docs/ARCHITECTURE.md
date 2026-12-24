@@ -32,7 +32,7 @@ src/
   tools/           One class per tool, all implementing the Tool interface in tool.ts.
   plugins/api.ts   The add-on API and the add-on manager.
   ui/              Menus, toolbar, side panels, status bar, dialogs/forms.
-addons/            Built-in add-ons (Lumber, Steel, Cut List); they only use the public API.
+addons/            Built-in add-ons (Lumber, Steel, Cabinet Builder, Joinery, Cut List); they only use the public API.
 src-tauri/         Desktop shell (Rust): window state, files opened from Finder/Explorer, quit handling.
 icons-src/         Icon sources: macOS (rounded square on Apple's grid), Windows (no plate), web/Linux.
 tests/             Vitest unit tests for core/.
@@ -55,6 +55,8 @@ Faces drawn on the ground point down, so pulling one up gives outward-facing wal
 **Undo is snapshots.** `doc.transact(label, fn)` serializes the document before `fn` runs. It's simple and robust. Live previews (`app.live()`) restore the starting snapshot on every mouse move and re-apply the operation from scratch, so tools never accumulate drift. Because restore creates new objects, tools hold **ids**, never `Group`/`Face` references, across moves.
 
 **Rendering is rebuilt from the document** on each change (`Viewport.rebuild`). That's fine for the model sizes we target today; incremental updates are on the roadmap.
+
+**Joinery is data plus geometry.** `core/joinery.ts` keeps each cut and hole in `attributes.machining`, measured from named edges, with the part's size at that moment so a later resize is flagged. `core/rectSolid.ts` cuts the shapes: it splits a part into boxes and rebuilds one closed mesh, so it works on square-faced parts only.
 
 ## Per-platform design
 
