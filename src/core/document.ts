@@ -541,6 +541,31 @@ export class WorkbenchDocument {
   }
 
   /**
+   * Make `g` a copy of the component called `name`: the one whose contents are the same as `g`'s if
+   * there is one, else a new one. For parts built by code (add-ons, generators), so repeated parts
+   * edit together and count on one cut-list line. Call it after `g` is in the model, in a transaction.
+   */
+  shareComponent(g: Group, name = g.name): ComponentDef {
+    const above = new Set(this.ancestors(g).map((a) => a.componentId));
+    const mesh = JSON.stringify(g.mesh.toJSON());
+    const tried = new Set<number>();
+    for (const other of this.root.walk()) {
+      const id = other.componentId;
+      // all copies of a component are the same, so one of each is enough to look at
+      if (id == null || other === g || tried.has(id)) continue;
+      tried.add(id);
+      const def = this.component(id);
+      if (def?.name !== name || above.has(id) || other.children.length || g.children.length) continue;
+      if (JSON.stringify(other.mesh.toJSON()) !== mesh) continue;
+      g.componentId = id;
+      return def;
+    }
+    const def = this.groupToComponent(g);
+    def.name = name;
+    return def;
+  }
+
+  /**
    * Move `g` into `newParent` without moving it in the world: its matrix is rewritten relative to
    * the new parent. Refuses (returns false) to move a group into itself or its own contents, or
    * into a group that is a copy of the same component. Changing a component's contents updates its

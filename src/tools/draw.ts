@@ -314,7 +314,7 @@ export class CircleTool implements Tool {
   private commit(app: App): void {
     if (!this.c || this.r < 1e-4) return;
     const pts = this.points().map((p) => app.toLocal(p));
-    app.doc.transact('Circle', () => app.context.mesh.addPolygon(pts));
+    app.doc.transact(this.name, () => app.context.mesh.addPolygon(pts));
     this.c = null;
     app.vp.clearOverlay();
     app.setVCB('');

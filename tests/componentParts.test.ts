@@ -117,3 +117,51 @@ describe('WB-021: moving a group to another parent keeps it in place', () => {
     expect(doc.reparent(left, right)).toBe(false);
   });
 });
+
+describe('WB-021: parts made by add-ons and generators', () => {
+  const box = (doc: WorkbenchDocument, name: string, w: number, parent = doc.root) => {
+    const g = doc.newGroup(name);
+    const f = g.mesh.addPolygon([new Vector3(0, 0, 0), new Vector3(w, 0, 0), new Vector3(w, 4, 0), new Vector3(0, 4, 0)])!;
+    g.mesh.pushPull(f.id, -0.75);
+    parent.add(g);
+    doc.shareComponent(g, name);
+    return g;
+  };
+
+  it('same name and size share one component and one cut-list line', () => {
+    const doc = new WorkbenchDocument();
+    const [a, b, c] = doc.transact('Parts', () => [box(doc, 'Rail', 20), box(doc, 'Rail', 20), box(doc, 'Rail', 24)]);
+    expect(b.componentId).toBe(a.componentId);
+    expect(c.componentId).not.toBe(a.componentId);
+    expect(doc.components.map((x) => x.name)).toEqual(['Rail', 'Rail']);
+    expect(rowsOf(doc).map((r) => [r.name, r.l, r.qty])).toEqual([['Rail', 24, 1], ['Rail', 20, 2]]);
+  });
+
+  it('still matches after save and reopen, but not once the original was changed', () => {
+    const doc = new WorkbenchDocument();
+    doc.transact('Parts', () => box(doc, 'Rail', 20));
+    const again = new WorkbenchDocument();
+    again.load(doc.serialize());
+    const first = again.root.children[0];
+    expect(box(again, 'Rail', 20).componentId).toBe(first.componentId);
+    const top = [...first.mesh.faces.values()].find((f) => first.mesh.normal(f).z > 0.9)!;
+    first.mesh.pushPull(top.id, 1);
+    again.syncComponent(first);
+    expect(box(again, 'Rail', 20).componentId).not.toBe(first.componentId);
+  });
+
+  it('never makes a part a copy of the component it is inside', () => {
+    const doc = new WorkbenchDocument();
+    const outer = box(doc, 'Rail', 20);
+    expect(box(doc, 'Rail', 20, outer).componentId).not.toBe(outer.componentId);
+  });
+
+  it('undo removes the parts and their component together', () => {
+    const doc = new WorkbenchDocument();
+    doc.transact('Parts', () => [box(doc, 'Rail', 20), box(doc, 'Rail', 20)]);
+    doc.undo();
+    expect(doc.components).toHaveLength(0);
+    doc.redo();
+    expect(doc.instances(doc.components[0].id)).toHaveLength(2);
+  });
+});

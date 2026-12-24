@@ -33,11 +33,19 @@ jobs:
           sleep 3
           CHROME_PATH=$(which google-chrome) node scripts/smoke.mjs http://localhost:4173/ .
           CHROME_PATH=$(which google-chrome) node scripts/smoke-platform.mjs http://localhost:4173/
+          CHROME_PATH=$(which google-chrome) node scripts/smoke-tools.mjs http://localhost:4173/ .
+      - name: Large-model benchmarks stay in budget
+        run: |
+          npx vite preview --port 4174 &
+          sleep 3
+          CHROME_PATH=$(which google-chrome) node scripts/bench.mjs http://localhost:4174/ --json bench.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots
-          path: '*.png'
+          path: |
+            *.png
+            bench.json
 
   docker-smoke:
     runs-on: ubuntu-latest

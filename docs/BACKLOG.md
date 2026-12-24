@@ -14,9 +14,9 @@ This is the actionable companion to [ROADMAP.md](../ROADMAP.md) and [SPRINTS.md]
 | WB-040 | P2 | 5 | Done (PR #99); Mac parity pending | Room Planner: rooms with wall thickness and a floor, door/window openings cut through walls, all set and edited by typed dimensions; save/reopen and undo | Add-on API, WB-018 |
 | WB-007 | P2 | 5 | Done (PR #100); Mac parity pending | Follow Me sweep can construct a simple profile along a path; test closed solids and undo | Geometry engine |
 | WB-008 | P2 | 3 | Done (PR #32) | Save/open round-trip tests and import failure reporting protect user files | Serialization fixtures |
-| WB-009 | P3 | 3 | In Review (PR #101); Mac parity pending | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |
+| WB-009 | P3 | 3 | Done (PR #101); Mac parity pending | Adjustable shortcuts persisted by platform, with collision detection | Settings UI |
 | WB-010 | P3 | 3 | Done (PR #100); Mac parity pending | 3-point arc tool with exact measurements and undo | Draw tool framework |
-| WB-011 | P2 | 5 | In Review (PR #101); Mac parity pending | DXF/SVG vector export suitable for CNC/laser, with unit and scale checks | Geometry export |
+| WB-011 | P2 | 5 | Done (PR #101); Mac parity pending | DXF/SVG vector export suitable for CNC/laser, with unit and scale checks | Geometry export |
 | WB-013 | P2 | 2 | Done (PR #34) | Verify README technology/workflow/release/community badges, link sources, document conventions, and check them in CI | Root README; CI |
 | WB-014 | P1 | 3 | Done (PR #37) | Supply LAN-accessible Docker browser testing, verify container response in CI and preserve default web hosting | Docker Compose, CI |
 | WB-015 | P2 | 2 | Done (PR #37) | Adopt security disclosure, central standards and evidence-based SMB validation workflow | SECURITY, AGENTS, commercialization |
@@ -33,14 +33,14 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 
 | ID | Priority | Points | Status | User outcome / acceptance | Dependency |
 |---|---|---:|---|---|---|
-| WB-017 | P1 | 5 | In Review (web and desktop shell: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); packaged desktop check pending | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
+| WB-017 | P1 | 5 | Done (web and desktop shell: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); packaged desktop check pending | Protect files and recovery: unsupported future versions/fields refuse destructive save; Save/Don't Save/Cancel and desktop recovery tests | WB-008, file format |
 | WB-018 | P1 | 8 | Done (PRs #99 and #100); Mac parity pending | Associative dimensions follow edited geometry or warn when detached; stable references, undo and compatible save/reopen | WB-004, dimensions |
-| WB-019 | P1 | 3 | In Review (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); Mac parity pending | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
-| WB-020 | P1 | 5 | In Review (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #81, #87 merged); Mac printed views pending | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
-| WB-021 | P1 | 5 | Done (PR #74; Mac Outliner drag in PR #76) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
-| WB-022 | P1 | 5 | In Review (L-shaped parts, web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #52, #55, #56 merged); Mac parity pending | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
-| WB-023 | P1 | 3 | In Review ([PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #60, #63, #64 merged) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
-| WB-024 | P1 | 5 | Proposed | Synthetic SKP import corpus, editing tool browser/native coverage, image and geometry regression fixtures in CI | WB-002, WB-008 |
+| WB-019 | P1 | 3 | Done (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102)); Mac parity pending | Golden inch/mm/fraction fixtures agree across model, cut list, PDF and CSV; documented precision | WB-001, WB-005 |
+| WB-020 | P1 | 5 | Done (web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #81, #87 merged); Mac printed views pending | Section/scene/tag visibility and selection stay consistent on edits, undo, PDF and reopen; no lost planes | WB-MAC-03, WB-004 |
+| WB-021 | P1 | 5 | Done (PR #74; Mac Outliner drag in PR #76); add-on parts as components in review (PR @@) | Repeated cabinet parts become named component instances; cut-list quantities, grouping and Outliner reparenting preserve transforms | WB-016, components |
+| WB-022 | P1 | 5 | Done (L-shaped parts, web: [PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #52, #55, #56 merged); Mac parity pending | Nesting handles rectangular/L-shaped fixtures, rotations, grain, kerf/trim, utilization and clear unplaced reasons | WB-005, layout |
+| WB-023 | P1 | 3 | Done ([PR #102](https://github.com/drakeg/workbench3d/pull/102); PRs #60, #63, #64 merged) | Live nesting inputs retain typed values and focused field during recompute; undo followed by edit does not reapply stale settings | WB-005, settings |
+| WB-024 | P1 | 5 | In Review (web: PR @@); native Mac coverage pending | Synthetic SKP import corpus, editing tool browser/native coverage, image and geometry regression fixtures in CI | WB-002, WB-008 |
 | WB-025 | P2 | 8 | Proposed | Opt-in guarded CLI/MCP modeling with safe file roots, transactions, live-file conflict detection and grouped parts | WB-017, WB-021 |
 | WB-026 | P2 | 8 | In progress (edge banding totals shipped) | Offcut inventory and reuse policy, glue-up strip/edge banding allowances, estimated purchasing and residual stock savings | WB-022, WB-005 |
 | WB-027 | P1 | 5 | In review (#75/#76 merged: Cabinet Builder; PR #78: shaker frame-and-panel doors and cabinet runs, web and Mac) | Editable cabinet and frame-panel recipes: independent back thickness, rails, stiles, clearances and verified parts | WB-016, components |
@@ -49,7 +49,7 @@ Source issue-by-issue provenance, eligibility and detailed acceptance criteria: 
 | WB-030 | P2 | 8 | Proposed | Layout workspace and model-saved sheets: anchored scaled viewports, multi-page PDF/SVG/DXF and hidden lines | WB-004, WB-011 |
 | WB-031 | P2 | 5 | Proposed | Printable section styling: per-tag line/hatch/cut-fill priorities, consistent PDF colors and overlaps | WB-020, WB-030 |
 | WB-032 | P2 | 5 | Proposed | Fabrication exports with explicit units, part IDs, cut lines, optional drilling/centerlines and verified physical sizes | WB-011, WB-028 |
-| WB-033 | P2 | 5 | Proposed | Benchmarks and performance budgets on high-part/component models; redraw, save, undo and nesting memory | WB-024, geometry |
+| WB-033 | P2 | 5 | In Review (web: PR @@); desktop and Mac not measured | Benchmarks and performance budgets on high-part/component models; redraw, save, undo and nesting memory | WB-024, geometry |
 | WB-034 | P3 | 5 | Proposed | Shortcut presets and conflict checks, trackpad/mouse/drag ergonomics, accessible measurements and 3D mouse evaluation | WB-009, platform UI |
 | WB-035 | P3 | 5 | Proposed | SketchUp annotation/texture/material import fidelity, reversible errors and provenance-safe synthetic fixtures | WB-024, importer |
 | WB-036 | P3 | 8 | Proposed | Optional curved and advanced geometry: chamfer/fillet/taper/subdivision with tolerance and undo regression | WB-007, geometry |

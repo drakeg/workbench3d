@@ -39,8 +39,9 @@ export default {
         const cab = api.doc.newGroup('Cabinet');
         api.context().add(cab);
         cab.matrix.makeTranslation(x0, 0, 0);
+        // Parts with the same name and size are copies of one component: edit one side and the other follows.
         const part = (name, w, d, h, x, y, z) =>
-          api.createBox({ width: w, depth: d, height: h, origin: [x, y, z], name, color, parent: cab, attributes: { material } });
+          api.createBox({ width: w, depth: d, height: h, origin: [x, y, z], name, component: name, color, parent: cab, attributes: { material } });
 
         part('Side', t, D, H, 0, 0, 0);
         part('Side', t, D, H, W - t, 0, 0);
