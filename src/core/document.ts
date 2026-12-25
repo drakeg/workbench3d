@@ -504,7 +504,9 @@ export class WorkbenchDocument {
       keep = new Matrix4().makeTranslation(pos.x, pos.y, pos.z);
       linear = keep.clone().invert().multiply(g.matrix);
     }
+    const low = g.mesh.bounds().min;
     g.mesh.applyMatrix(g.mesh.verts.keys(), linear);
+    bakeDrilling(g, linear, low);
     if (linear.determinant() < 0) for (const f of g.mesh.faces.values()) g.mesh.reverseFace(f);
     for (const c of g.children) {
       c.matrix.premultiply(linear);
@@ -676,6 +678,24 @@ export class WorkbenchDocument {
   bounds(): Box3 {
     return this.root.worldBounds();
   }
+}
+
+/** Carry hole positions (joinery.ts) through a mirror or turn that was baked into a part's shape. */
+function bakeDrilling(g: Group, linear: Matrix4, low: Vector3): void {
+  const m = g.attributes.machining as { ops?: unknown } | undefined;
+  if (!m || typeof m !== 'object' || !Array.isArray(m.ops) || !m.ops.some((o) => o?.pos)) return;
+  const now = g.mesh.bounds().min;
+  const origin = new Vector3().applyMatrix4(linear);
+  const turn = (v: V3) => new Vector3(...v).applyMatrix4(linear).sub(origin);
+  const ops = m.ops.map((o) => {
+    if (!isV3(o?.pos?.at) || !isV3(o.pos.dir)) return o;
+    return { ...o, pos: {
+      at: new Vector3(...(o.pos.at as V3)).add(low).applyMatrix4(linear).sub(now).toArray(),
+      dir: turn(o.pos.dir).normalize().toArray(),
+      ...(isV3(o.pos.step) ? { step: turn(o.pos.step).toArray() } : {}),
+    } };
+  });
+  g.attributes = { ...g.attributes, machining: { ...m, ops } };
 }
 
 function matricesClose(a: Matrix4, b: Matrix4): boolean {

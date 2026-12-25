@@ -302,7 +302,7 @@ export function cabinetParts(r: CabinetRecipe): CabinetPart[] {
     const style = r.doorStyle ?? 'slab';
     for (let i = 0; i < r.doors; i++) {
       const hingeOn = r.doors === 1 ? r.hingeSide ?? 'left' : i === 0 ? 'left' : 'right';
-      const cups = r.hardware ? cupOps(r) : [];
+      const cups = r.hardware ? cupOps(r, hingeOn, dw, dt) : [];
       parts.push({
         name: r.doors === 1 ? 'Door' : i === 0 ? 'Left door' : 'Right door',
         // shaker doors with a hinge stile are a left and a right one, not copies
@@ -384,12 +384,16 @@ function sideMachining(r: CabinetRecipe, which: 'left' | 'right'): SideMachining
   }
   if (r.hardware) {
     const hole = { kind: 'drill' as const, face, width: HARDWARE.holeDiameter, depth: HARDWARE.holeDepth, length: 0 };
+    // where the first hole is on the board, for CNC files
+    const pos = (y: number, z: number, spacing: number) => ({
+      pos: { at: [which === 'left' ? t : 0, y, z] as Point3, dir: [which === 'left' ? -1 : 1, 0, 0] as Point3, ...(spacing ? { step: [0, 0, spacing] as Point3 } : {}) },
+    });
     const hung = r.doors === 2 || (r.doors === 1 && (r.hingeSide ?? 'left') === which);
     if (hung) {
       const h = hinges(r);
       const first = Math.max(DOOR_SIDE_REVEAL_MIN, r.reveal) / 2 + h.inset;
       for (const [note, dz] of [['hinge plates, lower screws', -0.5], ['hinge plates, upper screws', 0.5]] as const)
-        ops.push({ ...hole, from: 'front edge', offset: HARDWARE.plateSetback, from2: 'bottom edge', offset2: first + dz * HARDWARE.plateSpacing, count: h.count, spacing: h.spacing, note });
+        ops.push({ ...hole, from: 'front edge', offset: HARDWARE.plateSetback, from2: 'bottom edge', offset2: first + dz * HARDWARE.plateSpacing, count: h.count, spacing: h.spacing, note, ...pos(HARDWARE.plateSetback, first + dz * HARDWARE.plateSpacing, h.spacing) });
     }
     if (r.shelves > 0 && !j.fixedShelves) {
       const opening = hc - 2 * t;
@@ -398,18 +402,20 @@ function sideMachining(r: CabinetRecipe, which: 'left' | 'right'): SideMachining
       const columns = [r.doors ? HARDWARE.pinSetbackWithDoors : HARDWARE.pinSetback, inD - HARDWARE.pinSetback];
       if (columns[1] - columns[0] >= 1)
         for (const [i, y] of columns.entries())
-          ops.push({ ...hole, from: 'front edge', offset: y, from2: 'bottom edge', offset2: t + margin, ...(count > 1 ? { count, spacing: HARDWARE.pinSpacing } : {}), note: `shelf pins, ${i ? 'back' : 'front'} column` });
+          ops.push({ ...hole, from: 'front edge', offset: y, from2: 'bottom edge', offset2: t + margin, ...(count > 1 ? { count, spacing: HARDWARE.pinSpacing } : {}), note: `shelf pins, ${i ? 'back' : 'front'} column`, ...pos(y, t + margin, count > 1 ? HARDWARE.pinSpacing : 0) });
     }
   }
   return { cuts, ops };
 }
 
-/** Hinge cups on the back of a door or hinge stile. */
-function cupOps(r: CabinetRecipe): MachiningOp[] {
+/** Hinge cups on the back of a door or hinge stile, `w` wide and `t` thick. */
+function cupOps(r: CabinetRecipe, hingeOn: 'left' | 'right', w: number, t: number): MachiningOp[] {
   const h = hinges(r);
+  const x = HARDWARE.cupTab + HARDWARE.cupDiameter / 2;
   return [{
     kind: 'drill', face: 'back face', width: HARDWARE.cupDiameter, depth: HARDWARE.cupDepth, length: 0,
     from: 'hinge edge', offset: HARDWARE.cupTab + HARDWARE.cupDiameter / 2, from2: 'bottom edge', offset2: h.inset, count: h.count, spacing: h.spacing, note: 'hinge cups',
+    pos: { at: [hingeOn === 'left' ? x : w - x, t, h.inset], dir: [0, -1, 0], ...(h.count > 1 ? { step: [0, 0, h.spacing] } : {}) },
   }];
 }
 
@@ -497,7 +503,7 @@ export function shakerPieces(r: CabinetRecipe, w: number, t: number, h: number, 
   const listed = d.mortise || r.joinery === 'dado' || !!r.hardware;
   const groove = (face: string, length: number): MachiningOp => ({ kind: 'groove', face, width: pt, depth: gd, length, through: true, from: 'front face', offset: y0, note: 'panel' });
   const stile = (x: number, which: 'left' | 'right'): CabinetPiece => {
-    const cups = r.hardware && which === hingeOn ? cupOps(r) : [];
+    const cups = r.hardware && which === hingeOn ? cupOps(r, which, s, t) : [];
     const ops: MachiningOp[] = listed ? [groove('inside edge', h)] : [];
     if (d.mortise) for (const p of spots) ops.push({
       kind: 'mortise', face: 'inside edge', width: pt, depth: d.tenonLength + GLUE_SPACE, length: p.tenon[1] - p.tenon[0],

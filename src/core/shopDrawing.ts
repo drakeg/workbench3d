@@ -148,6 +148,8 @@ export interface ShopPart {
   name: string;
   material: string;
   qty: number;
+  /** Part IDs of every copy, as on sheets and assembly steps. */
+  ids: number[];
   edges: DrawingEdge[];
   bounds: Box3;
   scale: number;
@@ -183,8 +185,8 @@ export function collectShopParts(
         const material = String(g.attributes.material ?? '');
         const size = bounds.getSize(new Vector3()).toArray().map(key64).sort((x, y) => x - y).join('x');
         const twin = out.find((p) => p.name === name && p.material === material && p.bounds.getSize(new Vector3()).toArray().map(key64).sort((x, y) => x - y).join('x') === size);
-        if (twin) twin.qty++;
-        else out.push({ name, material, qty: 1, edges, bounds, scale: pickScale(bounds) });
+        if (twin) { twin.qty++; twin.ids.push(g.id); }
+        else out.push({ name, material, qty: 1, ids: [g.id], edges, bounds, scale: pickScale(bounds) });
       }
     }
     for (const child of g.children) visit(child);
@@ -327,6 +329,8 @@ export function exportShopDrawing(
     pdf.text(`Scale 1:${part.scale} (print at 100%, no fit-to-page)`, 40, 82, { size: 9, color: MUTED });
     drawViews(pdf, part.edges, part.bounds, part.scale, fmt);
     pdf.text(`Cut size: ${fmt(t)} T × ${fmt(w)} W × ${fmt(l)} L`, 40, 490, { size: 11, bold: true });
+    const ids = part.ids.slice(0, 24).map((n) => `P${n}`).join(', ') + (part.ids.length > 24 ? ` and ${part.ids.length - 24} more` : '');
+    pdf.text(`Part ID${part.ids.length === 1 ? '' : 's'}: ${ids}`, 40, 524, { size: 9, color: INK });
     pdf.text('Part shown in its own axes. Check grain direction and edge treatment before cutting.', 40, 508, { size: 9, color: MUTED });
     titleBlock(pdf, title, date, unitsLabel, part.scale, i + 2, sheets);
   });

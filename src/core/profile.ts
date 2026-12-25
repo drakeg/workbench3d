@@ -2,6 +2,7 @@ import { Vector2, Vector3 } from 'three';
 import type { Group } from './document';
 import { newellNormal, planeBasis, pointInPolygon2D, distPointSegment2D, TOL } from './geom';
 import type { Face, Mesh } from './mesh';
+import { type MachiningOp, machiningIsCurrent, readMachining } from './joinery';
 
 /**
  * Flat cutting profiles for CNC routers and laser cutters. Each part is reduced to its largest
@@ -10,22 +11,34 @@ import type { Face, Mesh } from './mesh';
  *  - CUT_OUTER / CUT_INNER: the outline, and openings that go right through.
  *  - POCKET_<depth>: recesses with a flat floor (islands in the recess are on the same layer).
  *  - MARK: lines drawn on the surface, and anything that isn't safe to cut through.
+ *  - DRILL and CENTER (optional): recorded holes as circles with their diameter and depth, and their centre lines.
  *
  * Everything here is in inches; the writers in exportProfile.ts convert.
  */
 export interface ProfilePath {
-  layer: 'CUT_OUTER' | 'CUT_INNER' | 'POCKET' | 'MARK';
-  /** Pocket depth below the exported side. */
+  layer: 'CUT_OUTER' | 'CUT_INNER' | 'POCKET' | 'MARK' | 'DRILL' | 'CENTER';
+  /** Pocket or hole depth below the exported side. */
   depth?: number;
   closed: boolean;
   points: Vector2[];
+  /** An exact circle; `points` is then its centre. */
+  circle?: { c: Vector2; r: number };
 }
+
+/** One hole of a part, measured from the lower left corner of its profile. */
+export interface ProfileHole { x: number; y: number; diameter: number; depth: number; note: string }
 
 export interface ProfileItem {
   name: string;
   paths: ProfilePath[];
   /** Size of the part square to the profile. 0 for a flat face. */
   thickness: number;
+  /** The part it was made from. */
+  id?: number;
+  material?: string;
+  holes?: ProfileHole[];
+  /** Drilling that isn't on the exported side, or whose place isn't known. */
+  elsewhere?: MachiningOp[];
 }
 
 export interface ProfileSet {
@@ -43,6 +56,10 @@ export interface ProfileSource {
 export interface ProfileOptions {
   isTagVisible?: (tag: string) => boolean;
   partName?: (g: Group) => string;
+  /** Export the side with the most drilling, with holes and centre lines. */
+  drilling?: boolean;
+  /** Warn about parts whose outline is smaller than the part. */
+  verify?: boolean;
 }
 
 /** Coplanar faces joined along shared edges. Loops keep the material on their left, seen from outside. */
@@ -112,7 +129,10 @@ export function collectProfiles(source: ProfileSource, opts: ProfileOptions = {}
       lumps.forEach((faces, i) => {
         const all = regionsOf(body, faces);
         if (!all.length) return;
-        const best = pickSide(all);
+        const drills = opts.drilling && lumps.length === 1 ? drillingOf(g, nameOf(g), warnings) : null;
+        const outline = pickSide(all);
+        const worked = drills && machinedSide(body, all, outline, drills.holes);
+        const best = worked ?? outline;
         const f = frame(body, best);
         let lo = Infinity;
         let hi = -Infinity;
@@ -121,7 +141,12 @@ export function collectProfiles(source: ProfileSource, opts: ProfileOptions = {}
           lo = Math.min(lo, d);
           hi = Math.max(hi, d);
         }
-        items.push({ name: lumps.length > 1 ? `${name} ${i + 1}` : name, paths: describe(body, best, all, f, warnings), thickness: hi - lo });
+        const paths = worked ? describeMachined(body, worked, outline, all, f, warnings) : describe(body, best, all, f, warnings);
+        const item: ProfileItem = { name: lumps.length > 1 ? `${name} ${i + 1}` : name, paths, thickness: hi - lo, ...(g.parent ? { id: g.id } : {}), ...(typeof g.attributes.material === 'string' ? { material: g.attributes.material } : {}) };
+        const flat = (p: Vector3) => { const d = p.clone().sub(f.origin); return new Vector2(d.dot(f.u), d.dot(f.v)); };
+        if (opts.verify) checkSize(item, [...vertsOf(body, faces)].map((id) => flat(body.verts.get(id)!)), warnings);
+        if (drills) addHoles(item, drills, f, flat, warnings);
+        items.push(item);
       });
     }
     for (const c of g.children) visit(c);
@@ -394,4 +419,106 @@ function straighten(loop: Vector2[]): Vector2[] {
     else i++;
   }
   return out;
+}
+
+// ---------- drilling ----------
+
+interface Hole { at: Vector3; dir: Vector3; op: MachiningOp; row: number }
+interface Drilling { holes: Hole[]; unplaced: MachiningOp[] }
+
+/** A part's recorded holes in world space. */
+function drillingOf(g: Group, name: string, warnings: Set<string>): Drilling | null {
+  const m = readMachining(g.attributes.machining);
+  const ops = m?.ops.filter((o) => o.kind === 'drill') ?? [];
+  if (!m || !ops.length) return null;
+  if (!machiningIsCurrent(m, g.mesh)) {
+    warnings.add(`P${g.id} “${name}” was resized after its drilling was worked out, so its holes are left out. Redo the joint or cabinet first.`);
+    return { holes: [], unplaced: ops };
+  }
+  const world = g.worldMatrix();
+  const zero = new Vector3().applyMatrix4(world);
+  const low = g.mesh.bounds().min;
+  const holes: Hole[] = [];
+  const unplaced: MachiningOp[] = [];
+  ops.forEach((op, row) => {
+    if (!op.pos) { unplaced.push(op); return; }
+    const dir = new Vector3(...op.pos.dir).applyMatrix4(world).sub(zero).normalize();
+    for (let i = 0; i < (op.count ?? 1); i++) {
+      const p = new Vector3(...op.pos.at).add(low);
+      if (op.pos.step) p.addScaledVector(new Vector3(...op.pos.step), i);
+      holes.push({ at: p.applyMatrix4(world), dir, op, row });
+    }
+  });
+  if (unplaced.length) warnings.add(`Some drilling on P${g.id} “${name}” was recorded by an older version without positions. Rebuild the cabinet or redo the joint to export it.`);
+  return { holes, unplaced };
+}
+
+const drilledFrom = (h: Hole, n: Vector3) => h.dir.dot(n) < -1 + 1e-6;
+
+/**
+ * The broad side most holes are drilled into, when that isn't the side that gives the outline. Rabbets and
+ * dados cut the inside of a cabinet side into strips, so its outline has to come from the plain side opposite.
+ */
+function machinedSide(body: Body, all: Region[], outline: Region, holes: Hole[]): Region | null {
+  const broad = (r: Region) => r.normal.dot(outline.normal) < -1 + 1e-6;
+  const facing = holes.filter((h) => drilledFrom(h, outline.normal.clone().negate())).length;
+  if (!facing || facing <= holes.filter((h) => drilledFrom(h, outline.normal)).length) return null;
+  const height = (r: Region) => body.verts.get(r.outers[0][0])!.dot(outline.normal);
+  const opposite = all.filter((r) => broad(r) && r.outers.length);
+  if (!opposite.length || outline.outers.length !== 1) return null;
+  const top = Math.min(...opposite.map(height));
+  return opposite.filter((r) => height(r) - top < TOL * 2).reduce((a, b) => (b.area > a.area ? b : a));
+}
+
+/** The machined side: the outline from the plain side opposite, and every lower floor as a pocket, also where it runs off the edge. */
+function describeMachined(body: Body, side: Region, outline: Region, all: Region[], f: Frame, warnings: Set<string>): ProfilePath[] {
+  const flat = (id: number) => { const d = body.verts.get(id)!.clone().sub(f.origin); return new Vector2(d.dot(f.u), d.dot(f.v)); };
+  const height = (r: Region) => body.verts.get(r.outers[0][0])!.clone().sub(f.origin).dot(f.n);
+  const closed = (layer: ProfilePath['layer'], ids: number[], depth?: number): ProfilePath => {
+    const loop = ids.map(flat);
+    return { layer, closed: true, points: straighten(signedArea(loop) < 0 ? loop.reverse() : loop), ...(depth ? { depth } : {}) };
+  };
+  const out = outline.outers.map((l) => closed('CUT_OUTER', l));
+  // an opening in the plain side goes right through, unless a floor facing that side closes it
+  for (const l of outline.inners) {
+    const loop = l.map(flat);
+    const floor = all.find((r) => r !== outline && r.normal.dot(outline.normal) > 1 - 1e-6 && r.outers.length && Math.abs(Math.abs(signedArea(r.outers[0].map(flat))) - Math.abs(signedArea(loop))) <= Math.abs(signedArea(loop)) * 0.005 && r.outers[0].every((v) => within(flat(v), loop)));
+    if (!floor) out.push(closed('CUT_INNER', l));
+    else {
+      for (const h of floor.inners) out.push(closed('CUT_INNER', h));
+      warnings.add('A part has pockets on both sides: only the side with the drilling is exported.');
+    }
+  }
+  const floors = all.filter((r) => r.normal.dot(f.n) > 1 - 1e-6 && r.outers.length);
+  for (const r of floors) if (height(r) < -TOL * 2) for (const l of r.outers) out.push(closed('POCKET', l, -height(r)));
+  if (all.some((r) => Math.abs(r.normal.dot(f.n)) > 1e-6 && Math.abs(r.normal.dot(f.n)) < 1 - 1e-6)) warnings.add('A part has sloped faces that a flat profile can’t show: check it before cutting.');
+  for (const m of chain(side.marks)) out.push({ layer: 'MARK', closed: false, points: m.map(flat) });
+  return out;
+}
+
+function addHoles(item: ProfileItem, d: Drilling, f: Frame, flat: (p: Vector3) => Vector2, warnings: Set<string>): void {
+  const outer = item.paths.filter((p) => p.layer === 'CUT_OUTER').flatMap((p) => p.points);
+  const low = outer.reduce((m, p) => m.min(p), new Vector2(Infinity, Infinity));
+  const mine = d.holes.filter((h) => drilledFrom(h, f.n));
+  item.holes = mine.map((h) => { const p = flat(h.at).sub(low); return { x: p.x, y: p.y, diameter: h.op.width, depth: h.op.depth, note: h.op.note ?? '' }; });
+  item.elsewhere = [...d.unplaced, ...new Set(d.holes.filter((h) => !drilledFrom(h, f.n)).map((h) => h.op))];
+  const rows = new Map<number, Vector2[]>();
+  for (const h of mine) {
+    const c = flat(h.at);
+    const r = h.op.width / 2;
+    item.paths.push({ layer: 'DRILL', closed: true, points: [c], circle: { c, r }, depth: h.op.depth });
+    for (const a of [new Vector2(r * 1.6, 0), new Vector2(0, r * 1.6)]) item.paths.push({ layer: 'CENTER', closed: false, points: [c.clone().sub(a), c.clone().add(a)] });
+    rows.set(h.row, [...(rows.get(h.row) ?? []), c]);
+  }
+  for (const r of rows.values()) if (r.length > 1) item.paths.push({ layer: 'CENTER', closed: false, points: [r[0], r[r.length - 1]] });
+  const other = item.elsewhere.length - d.unplaced.length;
+  if (other) warnings.add(`P${item.id} “${item.name}” also has holes in its edges or other side: they are in the CSV, not on this profile.`);
+}
+
+/** The outline must be as big as the part. It isn't when a rabbet runs along the edge of the exported side. */
+function checkSize(item: ProfileItem, pts: Vector2[], warnings: Set<string>): void {
+  const size = (ps: Vector2[]) => { const lo = new Vector2(Infinity, Infinity), hi = new Vector2(-Infinity, -Infinity); for (const p of ps) { lo.min(p); hi.max(p); } return hi.sub(lo); };
+  const [cut, part] = [size(item.paths.filter((p) => p.layer === 'CUT_OUTER').flatMap((p) => p.points)), size(pts)];
+  if (Math.abs(cut.x - part.x) > TOL * 2 || Math.abs(cut.y - part.y) > TOL * 2)
+    warnings.add(`The outline of ${item.id === undefined ? '' : `P${item.id} `}“${item.name}” is smaller than the part, because its edge is stepped. Check it before cutting.`);
 }

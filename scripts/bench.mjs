@@ -14,7 +14,7 @@ const url = args.find((a) => !a.startsWith('--')) ?? 'http://localhost:4173/';
 const SIZES = [50, 300, 1000];
 /** Most milliseconds (median) each step may take at 1000 parts. */
 const BUDGET = {
-  redraw: 1500, edit: 600, drag: 900, undo: 700, save: 60, open: 500, cutList: 500,
+  redraw: 1500, edit: 600, drag: 900, undo: 700, save: 60, open: 500, cutList: 500, sheet: 2500,
 };
 /** 300 -> 1000 parts is 3.3x the model. Time may grow this much more; n² work would be 11x. */
 const MAX_GROWTH = 7;
@@ -95,10 +95,22 @@ async function measure(n) {
     app.runCommand('cutlist.show');
     while (!document.querySelector('.cut-group')) await new Promise((r) => setTimeout(r, 1));
     cut.push(performance.now() - s);
-    document.querySelector('.modal-footer button:last-child').click();
+    document.querySelector('.modal-footer button').click(); // Close: the last button downloads and comes back
     while (document.querySelector('.modal')) await new Promise((r) => setTimeout(r, 1));
+    await new Promise((r) => setTimeout(r, 250)); // a repeated command is ignored for a moment
   }
   out.cutList = median(cut);
+  const sheets = [];
+  for (let i = 0; i < 3; i++) {
+    const s = performance.now();
+    app.runCommand('file.sheets'); // four hidden-line views, worked out from scratch each time
+    while (!document.querySelector('.plan-paper svg')) await new Promise((r) => setTimeout(r, 1));
+    sheets.push(performance.now() - s);
+    document.querySelector('.modal-footer button').click();
+    while (document.querySelector('.modal')) await new Promise((r) => setTimeout(r, 1));
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  out.sheet = median(sheets);
   return { parts, fileKB: Math.round(text.length / 1024), ms: out };
 }
 

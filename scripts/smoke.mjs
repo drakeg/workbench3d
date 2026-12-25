@@ -1392,6 +1392,98 @@ await page.evaluate(() => window.workbench.doc.undo());
 const wholePdf = await shopViews();
 check('printed shop views show the active section, and lose it on undo', cutPdf.includes('(Section cut at Z = 10", +Z side removed') && !wholePdf.includes('Section cut'));
 
+// Sprint 10: sheets, section styles, assembly steps and drilling
+const plansOf = () => page.evaluate(() => structuredClone(window.workbench.doc.root.attributes.plans ?? null));
+await page.evaluate(() => {
+  const d = window.workbench.doc;
+  d.dirty = false;
+  d.clear();
+  const V = window.workbench.vp.target.constructor;
+  const box = (name, at, size) => {
+    const g = d.newGroup(name);
+    g.mesh.pushPull(g.mesh.addPolygon([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]].map(([x, y]) => new V(x, y, 0))).id, -size[2]);
+    g.matrix.makeTranslation(...at);
+    d.root.add(g);
+    return g;
+  };
+  d.transact('Setup', () => {
+    const side = box('Left side', [0, 0, 0], [0.75, 12, 30]);
+    side.attributes.machining = { size: [0.75, 12, 30], ops: [{ kind: 'drill', face: 'right face', width: 5 / 25.4, depth: 0.5, length: 0, from: 'front edge', offset: 2, from2: 'bottom edge', offset2: 4, count: 3, spacing: 5, note: 'shelf pins', pos: { at: [0.75, 2, 4], dir: [-1, 0, 0], step: [0, 0, 5] } }] };
+    box('Right side', [23.25, 0, 0], [0.75, 12, 30]);
+    box('Shelf', [0.75, 0, 15], [22.5, 12, 0.75]);
+    d.sections.push({ id: d.nextItemId++, point: [12, 6, 15], normal: [0, -1, 0], active: false });
+  });
+});
+await page.evaluate(() => { window.workbench.runCommand('file.sheets'); });
+await page.waitForSelector('.plan-paper svg');
+await page.selectOption('.plan-editor select[name=addView]', { index: 8 });
+await page.waitForFunction(() => document.querySelectorAll('.plan-paper g#HATCH path').length > 0);
+let plans = await plansOf();
+check('a section view is added to the sheet, hatched, and saved in the model', plans.sheets[0].views.length === 5 && plans.sheets[0].views[4].dir === 'section');
+await page.selectOption('.plan-editor select[name=fill]', 'part');
+await page.selectOption('.plan-editor select[name=hidden]', 'dash');
+const chosenBox = await page.locator('.plan-chosen').boundingBox();
+const paperBox = await page.locator('.plan-paper svg').boundingBox();
+await page.mouse.move(chosenBox.x + chosenBox.width / 2, chosenBox.y + chosenBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(chosenBox.x + chosenBox.width / 2 + paperBox.width / 11, chosenBox.y + chosenBox.height / 2 + 1, { steps: 4 });
+await page.mouse.up();
+const moved = (await plansOf()).sheets[0].views[4].at[0] - plans.sheets[0].views[4].at[0];
+check('dragging a view moves it true to the paper', Math.abs(moved - 1) < 0.05, { moved });
+await page.click('.plan-editor button:text-is("Undo")');
+check('undo in the sheet window puts the view back', (await plansOf()).sheets[0].views[4].at[0] === plans.sheets[0].views[4].at[0]);
+await page.click('.plan-editor button:text-is("Redo")');
+await page.screenshot({ path: `${out}/sheets.png` });
+const sheetFile = async (label) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(`.modal-footer button:text("${label}")`)]); await page.waitForSelector('.plan-paper svg'); return { name: d.suggestedFilename(), text: (await read(d)).toString('latin1') }; };
+const sheetPdf = await sheetFile('Export PDF');
+const sheetSvg = await sheetFile('Export SVG');
+const sheetDxf = await sheetFile('Export DXF');
+await (await import('node:fs')).promises.writeFile(`${out}/sheets.pdf`, sheetPdf.text, 'latin1');
+check('sheets export at paper size as PDF, SVG and DXF',
+  sheetPdf.text.includes('/MediaBox [0 0 792 612]') && sheetPdf.text.includes('not a certified fabrication drawing') && sheetSvg.text.includes('width="11in" height="8.5in"') && sheetDxf.text.includes('HATCH') && sheetDxf.name.endsWith('.dxf'),
+  { pdf: sheetPdf.name, svg: sheetSvg.name, dxf: sheetDxf.name });
+await page.keyboard.press('Escape');
+const revisited = await page.evaluate(() => { const d = window.workbench.doc; const t = d.serialize(); d.load(t); return d.root.attributes.plans.sheets[0].views.length; });
+check('sheets are still there after saving and opening', revisited === 5);
+
+await page.waitForTimeout(200);
+await page.evaluate(() => { window.workbench.runCommand('file.assembly'); });
+await page.waitForSelector('.plan-step');
+const steps = await page.$$eval('.plan-step', (e) => e.map((s) => s.querySelector('input').value));
+await page.fill('.plan-step textarea', 'Glue and clamp');
+await page.locator('.plan-step textarea').first().blur();
+await page.screenshot({ path: `${out}/assembly.png` });
+const [stepsFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Export PDF")')]);
+const stepsPdf = (await read(stepsFile)).toString('latin1');
+await (await import('node:fs')).promises.writeFile(`${out}/assembly.pdf`, stepsPdf, 'latin1');
+check('assembly steps name every part by its ID and print the notes', steps.length === 3 && stepsPdf.includes('(Glue and clamp)') && /\(P\d+ Left side\)/.test(stepsPdf) && stepsPdf.includes('Drill 5 mm'), { steps });
+await page.waitForSelector('.plan-step');
+await page.keyboard.press('Escape');
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Move', () => d.root.children[2].matrix.elements[14]++); });
+await page.waitForTimeout(200);
+await page.evaluate(() => { window.workbench.runCommand('file.assembly'); });
+await page.waitForSelector('.plan-stale');
+check('a moved part marks its step as out of date', (await page.$$('.plan-bad')).length === 1);
+await page.click('.plan-stale button');
+await page.waitForFunction(() => !document.querySelector('.plan-stale'));
+await page.keyboard.press('Escape');
+
+const drillFile = async (format) => {
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { window.workbench.runCommand('file.exportProfiles'); });
+  await page.waitForSelector('.modal form');
+  await page.locator('.modal form select').nth(0).selectOption(format);
+  await page.locator('.modal form select').nth(1).selectOption('mm');
+  await page.locator('.modal form .row.checkbox', { hasText: 'drilling' }).locator('input').check();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
+  return (await read(d)).toString('latin1');
+};
+const drillDxf = await drillFile('dxf');
+const drillCsv = await drillFile('csv');
+check('drilling exports as circles on a layer with diameter and depth, and as a table with part IDs',
+  drillDxf.split('\r\nCIRCLE\r\n').length === 4 && drillDxf.includes('DRILL_D5MM_Z12_7MM') && /P\d+,"Left side",[\d.]+,101\.6,5,12\.7,DRILL_D5MM_Z12_7MM,"shelf pins"/.test(drillCsv) && drillCsv.includes('Units,millimetres'));
+await page.evaluate(() => { const d = window.workbench.doc; d.dirty = false; });
+
 // WB-017: undo after a save is unsaved work; a failed save stops; discarded work stays gone; unreadable work is kept
 await page.evaluate(() => { const d = window.workbench.doc; d.dirty = false; d.undo(); });
 check('undo after a save counts as unsaved work', await page.evaluate(() => window.workbench.doc.dirty));
