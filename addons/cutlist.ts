@@ -1,7 +1,7 @@
 import type { AddOn, WorkbenchAPI } from '../src/plugins/api';
 import type { Group } from '../src/core/document';
 import { LayoutPart, LayoutResult, StockPiece, StockSize, boardWidthFor, placementOutline } from '../src/core/cutlayout';
-import { Machining, describeOp, holeCount, machiningIsCurrent, readMachining, shopLength } from '../src/core/joinery';
+import { Machining, describeOp, holeCount, machiningIsCurrent, opsKey, readMachining, shopLength } from '../src/core/joinery';
 import { Offcut, OffcutPlan, Strips, addOffcut, bandingPlan, glueStrips, keptLeftovers, offcutsFor, planWithOffcuts, rackAfterCut, readOffcuts, writeOffcuts } from '../src/core/offcuts';
 import { cabinetHardware, cabinetNotes, recipeOf } from '../src/core/cabinetBuilder';
 import { CutListRow, cutListCells, precisionNote, rowBoardFeet } from '../src/core/cutlistTable';
@@ -24,6 +24,8 @@ export interface Row extends CutListRow {
   stock: string;
   band: number;
   notch: Notch | null;
+  /** Part IDs, as printed on sheets and assembly plans. */
+  ids?: number[];
   /** Joints and drilling recorded on the part. */
   machining: Machining | null;
   /** The part was resized after its joinery was worked out. */
@@ -83,10 +85,10 @@ export function collectRows(api: Pick<WorkbenchAPI, "doc" | "THREE">): Row[] {
     const notch = findNotch(g.mesh);
     const machining = readMachining(g.attributes.machining);
     const stale = !!machining && !machiningIsCurrent(machining, g.mesh);
-    const ops = machining ? JSON.stringify(machining.ops) : '';
-    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band) && sameNotch(r.notch, notch) && r.stale === stale && (r.machining ? JSON.stringify(r.machining.ops) : '') === ops);
-    if (existing) existing.qty++;
-    else rows.push({ name, material, stock, t, w, l, qty: 1, band, notch, machining, stale });
+    const ops = machining ? opsKey(machining.ops) : '';
+    const existing = rows.find((r) => r.name === name && r.material === material && key64(r.t) === key64(t) && key64(r.w) === key64(w) && key64(r.l) === key64(l) && key64(r.band) === key64(band) && sameNotch(r.notch, notch) && r.stale === stale && (r.machining ? opsKey(r.machining.ops) : '') === ops);
+    if (existing) { existing.qty++; existing.ids!.push(g.id); }
+    else rows.push({ name, material, stock, t, w, l, qty: 1, band, notch, machining, stale, ids: [g.id] });
   }
   rows.sort((a, b) => a.material.localeCompare(b.material) || b.t - a.t || b.l - a.l);
   return rows;
@@ -468,7 +470,7 @@ const STALE = 'This part was resized after its joinery was worked out. Redo the 
 export function shopCsv(rows: Row[], groups: StockGroup[], s: Settings, shop: ShopSheet): string {
   const q = (v: string) => '"' + v.replace(/"/g, '""') + '"';
   const n = (v: number | undefined) => (v === undefined ? '' : v.toFixed(4));
-  const out: string[] = [];
+  const out: string[] = rows.some((r) => r.ids) ? ['', 'Part,Qty,Part IDs', ...rows.map((r) => `${q(r.name)},${r.qty},${q((r.ids ?? []).map((i) => `P${i}`).join(' '))}`)] : [];
   const machined = rows.filter((r) => r.machining);
   if (machined.length) {
     out.push('', 'Qty,Part,Operation,Face,Width or diameter (in),Depth (in),Length (in),From,Offset (in),From (2),Offset 2 (in),Count,Spacing (in),Clearance included (in),For,Check');

@@ -21,7 +21,8 @@ December 24, 2026. Chrome 159, 2 cores of a 2.1 GHz Xeon, no graphics card (Swif
 | undo | One Undo | 5 ms | 27 ms | 113 ms | 700 ms |
 | save | Turn the model into file text | 0.2 ms | 2 ms | 5 ms | 60 ms |
 | open | Read file text and show the model | 3 ms | 30 ms | 105 ms | 500 ms |
-| cutList | Open the Cut List, nesting included | 21 ms | 36 ms | 173 ms | 500 ms |
+| cutList | Open the Cut List, nesting included (remeasured December 25: earlier runs also counted a PDF download) | 5 ms | 17 ms | 40 ms | 500 ms |
+| sheet | Open Drawing Sheets: four hidden-line views from scratch (added December 25) | 42 ms | 138 ms | 688 ms | 2500 ms |
 | file size | | 26 KB | 154 KB | 514 KB | |
 
 ## Known limits

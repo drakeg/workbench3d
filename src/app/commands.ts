@@ -11,7 +11,10 @@ import { importSkpModel, parseSkpFile } from '../core/importSkp';
 import { importSTL } from '../core/importStl';
 import { dialog, form } from '../ui/dialogs';
 import { shortcutsEditor } from '../ui/shortcutsEditor';
+import { assemblyDialog, sheetsDialog } from '../ui/planEditors';
 import { collectProfiles } from '../core/profile';
+import { exportFabricationCSV } from '../core/fabrication';
+import { modelRevision } from '../core/sheetDrawing';
 import { exportProfileDXF, exportProfileSVG, layoutProfiles, ProfileFileOptions } from '../core/exportProfile';
 import { formatLength, MM_PER_INCH } from '../core/units';
 import { connected } from '../tools/select';
@@ -215,18 +218,43 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       },
     },
     {
+      id: 'file.sheets',
+      label: 'Drawing Sheets…',
+      menu: 'File',
+      run: async () => {
+        try {
+          await sheetsDialog(app, baseName());
+        } catch (e) {
+          app.toast(`Couldn't open the sheets: ${(e as Error).message}`, 'error');
+        }
+      },
+    },
+    {
+      id: 'file.assembly',
+      label: 'Assembly Steps…',
+      menu: 'File',
+      run: async () => {
+        try {
+          await assemblyDialog(app, baseName());
+        } catch (e) {
+          app.toast(`Couldn't open the assembly steps: ${(e as Error).message}`, 'error');
+        }
+      },
+    },
+    {
       id: 'file.exportProfiles',
-      label: 'Export Cutting Profiles (DXF, SVG)…',
+      label: 'Export Cutting Profiles (DXF, SVG, CSV)…',
       menu: 'File',
       run: async () => {
         try {
           const faces = [...app.selection.faces];
           const groups = app.selectedGroups();
           const picked = faces.length > 0 || groups.length > 0;
-          const set = collectProfiles(
+          const collect = (drilling: boolean) => collectProfiles(
             { faces: faces.length ? { group: app.context, ids: faces } : undefined, groups: picked ? groups : [app.doc.root] },
-            { isTagVisible: (tag) => app.doc.isTagVisible(tag), partName: (g) => app.doc.partName(g) },
+            { isTagVisible: (tag) => app.doc.isTagVisible(tag), partName: (g) => app.doc.partName(g), drilling, verify: true },
           );
+          let set = collect(false);
           const n = set.items.length;
           const v = await form(
             `Export ${n === 1 ? 'Cutting Profile' : `${n} Cutting Profiles`}`,
@@ -239,6 +267,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
                 options: [
                   { value: 'dxf', label: 'DXF (CNC and CAD)' },
                   { value: 'svg', label: 'SVG (laser and drawing apps)' },
+                  { value: 'csv', label: 'CSV (part sizes and drilling)' },
                 ],
                 help: picked ? 'Exports what you selected: faces as they are, parts by their largest flat side.' : 'Nothing is selected, so every visible part is exported by its largest flat side.',
               },
@@ -262,16 +291,20 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
                   { value: 'lines', label: 'Short straight lines' },
                 ],
               },
-              { name: 'notes', label: 'Add part names and sizes', type: 'checkbox', value: false, help: 'On their own NOTES layer.' },
+              { name: 'drilling', label: 'Add drilling and centre lines', type: 'checkbox', value: false, help: 'Exports the drilled side of each part, with hole diameter and depth in the layer names.' },
+              { name: 'notes', label: 'Add part IDs, names and sizes', type: 'checkbox', value: false, help: 'On their own NOTES layer.' },
             ],
             app.doc.units,
             'Export',
           );
           if (!v) return;
           const o: ProfileFileOptions = { unit: v.unit as 'mm' | 'in', arcs: v.arcs === 'arcs', notes: !!v.notes, units: app.doc.units };
-          const ext = v.format as 'dxf' | 'svg';
-          const saved = await saveFile(`${baseName()}-profiles.${ext}`, ext === 'dxf' ? exportProfileDXF(set, o) : exportProfileSVG(set, o), [
-            { name: ext === 'dxf' ? 'DXF drawing' : 'SVG drawing', extensions: [ext] },
+          const ext = v.format as 'dxf' | 'svg' | 'csv';
+          if (v.drilling || ext === 'csv') set = collect(true);
+          const text = ext === 'dxf' ? exportProfileDXF(set, o) : ext === 'svg' ? exportProfileSVG(set, o)
+            : exportFabricationCSV(set, { unit: o.unit, project: baseName(), date: new Date().toISOString().slice(0, 10), revision: modelRevision(app.doc) });
+          const saved = await saveFile(`${baseName()}-profiles.${ext}`, text, [
+            { name: ext === 'dxf' ? 'DXF drawing' : ext === 'svg' ? 'SVG drawing' : 'Part and drilling table', extensions: [ext] },
           ]);
           if (!saved) return;
           const size = layoutProfiles(set, o);

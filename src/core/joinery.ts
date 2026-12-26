@@ -38,7 +38,29 @@ export interface MachiningOp {
   fit?: number;
   /** What it is for: "Shelf", "hinge cup". */
   note?: string;
+  /** Drilling only: the same holes as positions on the part, for CNC files. */
+  pos?: DrillPosition;
 }
+
+/** In the part's own axes, measured from the low corner of its bounds. */
+export interface DrillPosition {
+  /** Centre of the first hole, on the surface. */
+  at: Point3;
+  /** The way the drill goes, a unit vector. */
+  dir: Point3;
+  /** From one hole of a row to the next. */
+  step?: Point3;
+}
+
+const isPoint = (v: unknown): v is Point3 => Array.isArray(v) && v.length === 3 && v.every(num);
+function readPosition(v: unknown, row: boolean): DrillPosition | undefined {
+  if (!isRecord(v) || !isPoint(v.at) || !isPoint(v.dir) || Math.abs(Math.hypot(...v.dir) - 1) > 1e-3) return undefined;
+  if (row && !isPoint(v.step)) return undefined;
+  return { at: v.at, dir: v.dir, ...(row ? { step: v.step as Point3 } : {}) };
+}
+
+/** Operations as text, to tell whether two parts are worked the same. Positions are left out: they repeat the measurements. */
+export const opsKey = (ops: readonly MachiningOp[]): string => JSON.stringify(ops, (k, v) => (k === 'pos' ? undefined : v));
 
 export interface Machining {
   /** The part's own size when the operations were worked out. */
@@ -59,6 +81,7 @@ export function readMachining(value: unknown): Machining | null {
     const [face, from] = [text(o.face), text(o.from)];
     if (!face || !from || !num(o.width) || o.width <= 0 || !num(o.depth) || o.depth <= 0 || !num(o.length) || o.length < 0 || !num(o.offset)) continue;
     const from2 = text(o.from2);
+    const pos = o.kind === 'drill' ? readPosition(o.pos, num(o.count) && o.count > 1) : undefined;
     const row = num(o.count) && Number.isInteger(o.count) && o.count > 1 && num(o.spacing) && o.spacing > 0;
     ops.push({
       kind: o.kind as OpKind, face, width: o.width, depth: o.depth, length: o.length, from, offset: o.offset,
@@ -67,6 +90,7 @@ export function readMachining(value: unknown): Machining | null {
       ...(row ? { count: o.count as number, spacing: o.spacing as number } : {}),
       ...(num(o.fit) && o.fit > 0 ? { fit: o.fit } : {}),
       ...(text(o.note) ? { note: text(o.note) } : {}),
+      ...(pos ? { pos } : {}),
     });
   }
   return ops.length ? { size: value.size as Point3, ops } : null;
@@ -321,8 +345,17 @@ export function addJoint(doc: WorkbenchDocument, a: Group, b: Group, spec: Joint
     if (spec.count > 1 && spacing < 2 * spec.thickness) throw new Error('The dowels are too close together. Use fewer or thinner dowels.');
     if (inset < spec.thickness) warnings.push('A dowel is close to the edge of the part.');
     const row = { width: spec.thickness, depth: hole, length: 0, ...(spec.count > 1 ? { count: spec.count, spacing } : {}) };
-    hostOps.push({ kind: 'drill', face, ...row, from: edgeA, offset: x - h.min[across], from2: edgeB, offset2: lo[along] + inset - h.min[along], note: `dowels to ${part.name}` });
-    partOps.push({ kind: 'drill', face: endName, ...row, from: `${partSide(across, -1)} face`, offset: x - box.min[across], from2: `${partSide(along, -1)} edge`, offset2: lo[along] + inset - box.min[along], note: `dowels to ${host.name}` });
+    // the first hole, the way into the host, and the way along the row, in the host's axes
+    const [first, into1, step] = [new Vector3(), new Vector3().setComponent(axis, -side), new Vector3().setComponent(along, spacing)];
+    first.setComponent(axis, surface).setComponent(across, x).setComponent(along, lo[along] + inset);
+    const position = (p: Vector3, d: Vector3, s: Vector3, low: Point3): DrillPosition => ({
+      at: p.toArray().map((v, i) => v - low[i]) as Point3, dir: d.toArray().map((v) => Math.round(v) + 0) as Point3, ...(spec.count > 1 ? { step: s.toArray() } : {}),
+    });
+    const turn = (v: Vector3) => v.applyMatrix4(toPart).sub(new Vector3().applyMatrix4(toPart));
+    const onHost = position(first, into1, step, h.min);
+    const onPart = position(first.clone().applyMatrix4(toPart), turn(into1.clone().negate()), turn(step.clone()), localBox(part).min);
+    hostOps.push({ kind: 'drill', face, ...row, from: edgeA, offset: x - h.min[across], from2: edgeB, offset2: lo[along] + inset - h.min[along], note: `dowels to ${part.name}`, pos: onHost });
+    partOps.push({ kind: 'drill', face: endName, ...row, from: `${partSide(across, -1)} face`, offset: x - box.min[across], from2: `${partSide(along, -1)} edge`, offset2: lo[along] + inset - box.min[along], note: `dowels to ${host.name}`, pos: onPart });
   }
 
   // a joint belongs to this copy only, not to every copy of the component
@@ -331,6 +364,7 @@ export function addJoint(doc: WorkbenchDocument, a: Group, b: Group, spec: Joint
     doc.makeUnique(g)!.name = name;
   }
   const color = (g: Group) => [...g.mesh.faces.values()][0]?.color;
+  let grew: Point3 = [0, 0, 0];
   if (cuts.length) {
     const solid = boxesOfMesh(host.mesh);
     if (!solid) throw new Error(`“${host.name}” has slanted or open faces, so the joint can’t be cut into it.`);
@@ -339,12 +373,15 @@ export function addJoint(doc: WorkbenchDocument, a: Group, b: Group, spec: Joint
   if (tongue) {
     const solid = boxesOfMesh(part.mesh);
     if (!solid) throw new Error(`“${part.name}” has slanted or open faces, so the joint can’t be cut on it.`);
+    const was = localBox(part).min;
     part.mesh = solidFromBoxes([...solid, transformBox(tongue, toPart)], [], color(part));
+    const now = localBox(part).min;
+    grew = was.map((v, i) => v - now[i]) as Point3;
   }
   for (const [g, ops] of [[host, hostOps], [part, partOps]] as const) {
     const old = readMachining(g.attributes.machining)?.ops ?? [];
     // the part grew at one end, so distances measured from that end have moved: keep them true
-    const grown = g === part && tongue ? old.map((o) => shiftOp(o, partSide(axis, -side), spec.depth)) : old;
+    const grown = g === part && tongue ? old.map((o) => shiftOp(o, partSide(axis, -side), spec.depth, grew)) : old;
     const all = [...grown, ...ops];
     if (all.length) g.attributes = { ...g.attributes, machining: { size: g.mesh.bounds().getSize(new Vector3()).toArray(), ops: all } };
     const outer = doc.componentOf(g.parent);
@@ -353,8 +390,8 @@ export function addJoint(doc: WorkbenchDocument, a: Group, b: Group, spec: Joint
   return { host: host.name, part: part.name, warnings };
 }
 
-/** Distances from an end that moved out by `by`. */
-function shiftOp(o: MachiningOp, end: string, by: number): MachiningOp {
+/** Distances from an end that moved out by `by`; `low` is how far the low corner moved. */
+function shiftOp(o: MachiningOp, end: string, by: number, low: Point3): MachiningOp {
   const on = (ref?: string) => ref?.split(' ')[0] === end;
-  return { ...o, ...(on(o.from) ? { offset: o.offset + by } : {}), ...(on(o.from2) ? { offset2: o.offset2! + by } : {}), ...(o.through && (on(o.from2) || on(o.from)) ? { through: undefined } : {}) };
+  return { ...o, ...(o.pos ? { pos: { ...o.pos, at: o.pos.at.map((v, i) => v + low[i]) as Point3 } } : {}), ...(on(o.from) ? { offset: o.offset + by } : {}), ...(on(o.from2) ? { offset2: o.offset2! + by } : {}), ...(o.through && (on(o.from2) || on(o.from)) ? { through: undefined } : {}) };
 }

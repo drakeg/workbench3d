@@ -58,6 +58,8 @@ Faces drawn on the ground point down, so pulling one up gives outward-facing wal
 
 **Joinery is data plus geometry.** `core/joinery.ts` keeps each cut and hole in `attributes.machining`, measured from named edges, with the part's size at that moment so a later resize is flagged. `core/rectSolid.ts` cuts the shapes: it splits a part into boxes and rebuilds one closed mesh, so it works on square-faced parts only.
 
+**Plans are data in the root group.** `core/plans.ts` keeps sheets, section styles and assembly steps in the root group's `attributes.plans`, with a version of its own. Attributes are free-form, so older versions and the Mac app keep the plans without understanding them; a newer plans version is refused, never rewritten. `core/hiddenLine.ts` works out sections and hidden lines, `core/sheetDrawing.ts` and `core/assembly.ts` turn them into one list of lines, fills and text in paper inches, and `core/sheetExport.ts` writes that list as PDF, SVG or DXF. The preview is the SVG, so it can't differ from the print. A part ID is `P` and the group's id.
+
 ## Per-platform design
 
 The desktop app follows the Mac and Windows design rules from the BAMA and BAWA skill packs

@@ -84,6 +84,18 @@ export class PdfDoc {
     return this;
   }
 
+  /** A filled region; loops inside loops are holes. */
+  area(loops: readonly (readonly [number, number][])[], fill: RGB): this {
+    const o = this.p.ops;
+    o.push('q', `${color(fill)} rg`);
+    for (const l of loops) {
+      l.forEach(([x, y], i) => o.push(`${num(x)} ${num(this.y(y))} ${i ? 'l' : 'm'}`));
+      o.push('h');
+    }
+    o.push('f*', 'Q');
+    return this;
+  }
+
   line(x1: number, y1: number, x2: number, y2: number, stroke: RGB = [0, 0, 0], lineWidth = 0.75, dash?: number[]): this {
     const d = dash ? `[${dash.map(num).join(' ')}] 0 d ` : '';
     this.p.ops.push(`q ${color(stroke)} RG ${num(lineWidth)} w ${d}${num(x1)} ${num(this.y(y1))} m ${num(x2)} ${num(this.y(y2))} l S Q`);

@@ -296,7 +296,8 @@ describe('cabinet joinery', () => {
     doc.transact('Edit', () => buildCabinetInto(doc, cab, { ...recipeOf(cab)!, joinery: 'butt', backJoint: 'captured', shelfMount: 'adjustable', hardware: false }));
     const plain = new WorkbenchDocument();
     plain.transact('Cabinet', () => insertCabinet(plain, CABINET_DEFAULTS.base));
-    expect(collectRows({ doc, THREE })).toEqual(collectRows({ doc: plain, THREE }));
+    const rows = (d: WorkbenchDocument) => collectRows({ doc: d, THREE }).map(({ ids: _ids, ...r }) => r);
+    expect(rows(doc)).toEqual(rows(plain));
     expect(sharedChoices(dado)).toMatchObject({ joinery: 'dado', material: 'Plywood' });
     expect(sharedChoices(dado)).not.toHaveProperty('width');
   });

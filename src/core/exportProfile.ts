@@ -17,12 +17,12 @@ export interface ProfileFileOptions {
   units?: UnitSettings;
 }
 
-type Shape =
+export type Shape =
   | { kind: 'circle'; c: Vector2; r: number }
   /** bulge = tan(sweep / 4) of the piece that starts at the point; 0 for a straight line. */
   | { kind: 'path'; closed: boolean; pts: { p: Vector2; bulge: number }[] };
 
-interface Placed {
+export interface Placed {
   layer: string;
   shape: Shape;
 }
@@ -136,9 +136,9 @@ function move(s: Shape, d: Vector2, k: number): Shape {
 
 /** Layer names are plain ASCII with no dots, which some CAM programs reject: POCKET_6_35MM. */
 export function layerName(p: ProfilePath, unit: ProfileUnit): string {
-  if (p.layer !== 'POCKET') return p.layer;
-  const d = (p.depth ?? 0) * (unit === 'mm' ? MM_PER_INCH : 1);
-  return `POCKET_${String(+d.toFixed(unit === 'mm' ? 2 : 4)).replace('.', '_')}${unit.toUpperCase()}`;
+  const size = (v = 0) => `${String(+(v * (unit === 'mm' ? MM_PER_INCH : 1)).toFixed(unit === 'mm' ? 2 : 4)).replace('.', '_')}${unit.toUpperCase()}`;
+  if (p.layer === 'DRILL') return `DRILL_D${size((p.circle?.r ?? 0) * 2)}_Z${size(p.depth)}`;
+  return p.layer === 'POCKET' ? `POCKET_${size(p.depth)}` : p.layer;
 }
 
 export interface ProfileLayout {
@@ -155,9 +155,10 @@ export function layoutProfiles(set: ProfileSet, o: ProfileFileOptions): ProfileL
   const k = o.unit === 'mm' ? MM_PER_INCH : 1;
   const gap = 1;
   const built = set.items.map((item: ProfileItem) => {
-    const shapes = item.paths.map((p) => ({ layer: layerName(p, o.unit), shape: fitShape(p.points, p.closed, o.arcs !== false) }));
+    const shapes = item.paths.map((p) => ({ layer: layerName(p, o.unit), shape: p.circle ? ({ kind: 'circle', ...p.circle } as Shape) : fitShape(p.points, p.closed, o.arcs !== false) }));
     const e = new Extents();
-    for (const s of shapes) e.shape(s.shape);
+    // centre lines and holes don't count towards the part's size
+    for (const s of shapes) if (s.layer !== 'CENTER' && !s.layer.startsWith('DRILL')) e.shape(s.shape);
     return { item, shapes, min: e.min, w: e.max.x - e.min.x, h: e.max.y - e.min.y };
   });
   const rowWidth = Math.max(96, ...built.map((b) => b.w));
@@ -165,7 +166,7 @@ export function layoutProfiles(set: ProfileSet, o: ProfileFileOptions): ProfileL
   const noteSize = 0.35;
   let x = 0, y = 0, rowH = 0;
   for (const b of built) {
-    const lines = o.notes ? [b.item.name, sizeText(b.w, b.h, b.item.thickness, o)] : [];
+    const lines = o.notes ? [b.item.id === undefined ? b.item.name : `P${b.item.id} ${b.item.name}`, sizeText(b.w, b.h, b.item.thickness, o)] : [];
     const noteH = lines.length ? noteSize * 1.5 * lines.length + noteSize * 0.5 : 0;
     if (x > 0 && x + b.w > rowWidth + 1e-6) {
       x = 0;
@@ -189,15 +190,17 @@ function sizeText(w: number, h: number, t: number, o: ProfileFileOptions): strin
   return [w, h, ...(t > 1e-3 ? [t] : [])].map(f).join(' x ');
 }
 
-const num = (v: number) => String(+v.toFixed(6) + 0);
+export const num = (v: number) => String(+v.toFixed(6) + 0);
 const COLORS: Record<string, { aci: number; css: string }> = {
   CUT_OUTER: { aci: 1, css: '#ff0000' },
   CUT_INNER: { aci: 5, css: '#0000ff' },
   POCKET: { aci: 3, css: '#00a000' },
   MARK: { aci: 7, css: '#000000' },
   NOTES: { aci: 8, css: '#808080' },
+  DRILL: { aci: 6, css: '#c000c0' },
+  CENTER: { aci: 4, css: '#0090a0' },
 };
-const colorOf = (layer: string) => COLORS[layer] ?? COLORS.POCKET;
+const colorOf = (layer: string) => COLORS[layer] ?? (layer.startsWith('DRILL') ? COLORS.DRILL : COLORS.POCKET);
 const layersOf = (l: ProfileLayout) => [...new Set([...l.shapes.map((s) => s.layer), ...(l.notes.length ? ['NOTES'] : [])])];
 
 export function exportProfileSVG(set: ProfileSet, o: ProfileFileOptions): string {
@@ -236,13 +239,37 @@ export function exportProfileSVG(set: ProfileSet, o: ProfileFileOptions): string
   return out.join('\n') + '\n';
 }
 
-const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** DXF text is one line of ASCII; anything else is written as \U+XXXX. */
 const dxfText = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001f]/g, '').replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
 
 export function exportProfileDXF(set: ProfileSet, o: ProfileFileOptions): string {
   const l = layoutProfiles(set, o);
-  const mm = o.unit === 'mm';
+  return writeDXF({
+    title: `Workbench3D profiles, true size, 1 unit = 1 ${o.unit}`, unit: o.unit, width: l.width, height: l.height,
+    layers: layersOf(l).map((name) => ({ name, aci: colorOf(name).aci, ...(name === 'CENTER' ? { dash: CENTER_DASH.map((d) => (o.unit === 'mm' ? d * MM_PER_INCH : d)) } : {}) })),
+    shapes: l.shapes, texts: l.notes.map((n) => ({ ...n, layer: 'NOTES' })),
+  });
+}
+
+/** Long and short dashes, in inches. */
+const CENTER_DASH = [0.5, 0.1, 0.1, 0.1];
+
+export interface DxfLayer {
+  name: string;
+  /** AutoCAD colour number. */
+  aci: number;
+  /** Dash and gap lengths, in file units. */
+  dash?: number[];
+  /** Line weight in 1/100 mm; one of the sizes the format allows. */
+  weight?: number;
+}
+export interface DxfText { at: Vector2; height: number; text: string; layer: string; align?: 'left' | 'center' | 'right'; rotate?: number }
+export interface DxfDrawing { title: string; unit: ProfileUnit; width: number; height: number; layers: DxfLayer[]; shapes: Placed[]; texts: DxfText[] }
+
+/** An AutoCAD 2000 file in real units, y up from 0,0. */
+export function writeDXF(l: DxfDrawing): string {
+  const mm = l.unit === 'mm';
   const out: string[] = [];
   const w = (...pairs: (string | number)[]) => {
     for (let i = 0; i < pairs.length; i += 2) out.push(String(pairs[i]).padStart(3), typeof pairs[i + 1] === 'number' ? num(pairs[i + 1] as number) : String(pairs[i + 1]));
@@ -263,10 +290,13 @@ export function exportProfileDXF(set: ProfileSet, o: ProfileFileOptions): string
         10, 0, 20, 0, 11, 1, 21, 1, 12, l.width / 2, 22, l.height / 2, 13, 0, 23, 0, 14, 1, 24, 1, 15, 1, 25, 1, 16, 0, 26, 0, 36, 1, 17, 0, 27, 0, 37, 0,
         40, Math.max(l.height, l.width / 1.5) * 1.1, 41, 1.5, 42, 50, 43, 0, 44, 0, 50, 0, 51, 0, 71, 0, 72, 100, 73, 1, 74, 3, 75, 0, 76, 0, 77, 0, 78, 0),
     ]);
-    const ltype = (id: string, name: string, about = '') => () => w(0, 'LTYPE', 5, id, 330, '5', 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, name, 70, 0, 3, about, 72, 65, 73, 0, 40, 0);
-    table('LTYPE', '5', [ltype('14', 'ByBlock'), ltype('15', 'ByLayer'), ltype('16', 'Continuous', 'Solid line')]);
-    const layer = (id: string, name: string, color: number) => () => w(0, 'LAYER', 5, id, 330, '2', 100, 'AcDbSymbolTableRecord', 100, 'AcDbLayerTableRecord', 2, name, 70, 0, 62, color, 6, 'Continuous', 370, -3, 390, 'F');
-    table('LAYER', '2', [layer('10', '0', 7), ...layersOf(l).map((n) => layer(h(), n, colorOf(n).aci))]);
+    const ltype = (id: string, name: string, about = '', dash: number[] = []) => () => {
+      w(0, 'LTYPE', 5, id, 330, '5', 100, 'AcDbSymbolTableRecord', 100, 'AcDbLinetypeTableRecord', 2, name, 70, 0, 3, about, 72, 65, 73, dash.length, 40, dash.reduce((a, d) => a + d, 0));
+      dash.forEach((d, i) => w(49, i % 2 ? -d : d, 74, 0));
+    };
+    table('LTYPE', '5', [ltype('14', 'ByBlock'), ltype('15', 'ByLayer'), ltype('16', 'Continuous', 'Solid line'), ...l.layers.filter((y) => y.dash).map((y) => ltype(h(), `${y.name}_LINE`, 'Dashed', y.dash))]);
+    const layer = (id: string, name: string, color: number, line = 'Continuous', weight = -3) => () => w(0, 'LAYER', 5, id, 330, '2', 100, 'AcDbSymbolTableRecord', 100, 'AcDbLayerTableRecord', 2, name, 70, 0, 62, color, 6, line, 370, weight, 390, 'F');
+    table('LAYER', '2', [layer('10', '0', 7), ...l.layers.map((y) => layer(h(), y.name, y.aci, y.dash ? `${y.name}_LINE` : 'Continuous', y.weight))]);
     table('STYLE', '3', [() => w(0, 'STYLE', 5, '11', 330, '3', 100, 'AcDbSymbolTableRecord', 100, 'AcDbTextStyleTableRecord', 2, 'Standard', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'txt', 4, '')]);
     table('VIEW', '6', []);
     table('UCS', '7', []);
@@ -292,7 +322,11 @@ export function exportProfileDXF(set: ProfileSet, o: ProfileFileOptions): string
         for (const { p, bulge } of s.pts) w(10, p.x, 20, p.y, ...(bulge ? [42, bulge] : []));
       }
     }
-    for (const n of l.notes) w(0, 'TEXT', 5, h(), 330, MODEL, 100, 'AcDbEntity', 8, 'NOTES', 100, 'AcDbText', 10, n.at.x, 20, n.at.y, 30, 0, 40, n.height, 1, dxfText(n.text), 100, 'AcDbText');
+    for (const n of l.texts) {
+      const side = n.align === 'center' ? 1 : n.align === 'right' ? 2 : 0;
+      w(0, 'TEXT', 5, h(), 330, MODEL, 100, 'AcDbEntity', 8, n.layer, 100, 'AcDbText', 10, n.at.x, 20, n.at.y, 30, 0, 40, n.height, 1, dxfText(n.text),
+        ...(n.rotate ? [50, n.rotate] : []), ...(side ? [72, side, 11, n.at.x, 21, n.at.y, 31, 0] : []), 100, 'AcDbText');
+    }
     w(0, 'ENDSEC', 0, 'SECTION', 2, 'OBJECTS');
     w(0, 'DICTIONARY', 5, ROOT, 330, '0', 100, 'AcDbDictionary', 281, 1, 3, 'ACAD_GROUP', 350, 'D', 3, 'ACAD_PLOTSTYLENAME', 350, 'E');
     w(0, 'DICTIONARY', 5, 'D', 330, ROOT, 100, 'AcDbDictionary', 281, 1);
@@ -302,7 +336,7 @@ export function exportProfileDXF(set: ProfileSet, o: ProfileFileOptions): string
   }
   const rest = out.splice(0);
   // the header goes last because it needs the next free handle
-  w(999, `Workbench3D profiles, true size, 1 unit = 1 ${o.unit}`);
+  w(999, l.title);
   w(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1015', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$HANDSEED', 5, h());
   w(9, '$INSUNITS', 70, mm ? 4 : 1, 9, '$MEASUREMENT', 70, mm ? 1 : 0, 9, '$LUNITS', 70, 2);
   w(9, '$EXTMIN', 10, 0, 20, 0, 30, 0, 9, '$EXTMAX', 10, l.width, 20, l.height, 30, 0, 0, 'ENDSEC');
