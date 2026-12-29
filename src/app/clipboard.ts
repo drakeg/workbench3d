@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Group, GroupJSON } from '../core/document';
 import { Mesh, MeshJSON } from '../core/mesh';
+import { ImageJSON, MaterialDef, remapMaterials } from '../core/materials';
 import type { App } from './app';
 import { store } from './platform';
 
@@ -10,6 +11,8 @@ interface Clip {
   mesh: MeshJSON | null;
   groups: GroupJSON[];
   componentNames: Record<number, string>;
+  materials?: MaterialDef[];
+  images?: ImageJSON[];
 }
 
 const KEY = 'workbench3d.clipboard';
@@ -41,7 +44,8 @@ export function copySelection(app: App): boolean {
     }
     return j;
   });
-  const clip: Clip = { format: 'workbench3d-clip', mesh, groups, componentNames };
+  const { materials, images } = app.doc.toJSON();
+  const clip: Clip = { format: 'workbench3d-clip', mesh, groups, componentNames, ...(materials ? { materials, images } : {}) };
   memory = JSON.stringify(clip);
   // lets you paste into another window of the app too
   store.set(KEY, memory);
@@ -81,6 +85,8 @@ export function paste(app: App, inPlace: boolean): boolean {
   const out = { faces: [] as number[], edges: [] as string[], groups: [] as number[] };
   app.doc.transact(inPlace ? 'Paste in Place' : 'Paste', () => {
     const ctx = app.context;
+    const mats = app.doc.adoptMaterials(clip.materials ?? [], clip.images ?? []);
+    if (tmpMesh) remapMaterials(tmpMesh.faces.values(), mats);
     const toCtx = ctx.worldMatrix().invert().multiply(offset);
     if (tmpMesh) {
       const r = ctx.mesh.merge(tmpMesh, toCtx);
@@ -110,6 +116,7 @@ export function paste(app: App, inPlace: boolean): boolean {
       };
       reId(copy);
       const g = Group.fromJSON(copy);
+      for (const d of g.walk()) remapMaterials(d.mesh.faces.values(), mats);
       g.matrix.premultiply(toCtx);
       ctx.add(g);
       out.groups.push(g.id);

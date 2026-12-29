@@ -1,3 +1,4 @@
+import { dimensionText } from '../core/document';
 import * as THREE from 'three';
 import { Group, WorkbenchDocument } from '../core/document';
 import { formatLength } from '../core/units';
@@ -168,7 +169,7 @@ export class App {
       const g = ctx.children.find((c) => c.id === id);
       if (!g || !this.doc.isGroupShown(g)) this.selection.groups.delete(id);
     }
-    const items = new Set([...this.doc.guides, ...this.doc.dimensions, ...this.doc.sections].map((x) => x.id));
+    const items = new Set([...this.doc.guides, ...this.doc.dimensions, ...this.doc.sections, ...this.doc.notes].map((x) => x.id));
     for (const id of [...this.selectedItems]) if (!items.has(id)) this.selectedItems.delete(id);
   }
 
@@ -208,7 +209,13 @@ export class App {
         consider(g.id, c.clone().addScaledVector(g.dir, -span), c.clone().addScaledVector(g.dir, span));
       } else consider(g.id, g.point, g.point);
     }
+    for (const n of this.doc.notes) {
+      if (!this.doc.isTagVisible(n.tag ?? '')) continue;
+      const p = new THREE.Vector3(...n.point);
+      consider(n.id, p, p.clone().add(new THREE.Vector3(...(n.offset ?? [0, 0, 0]))));
+    }
     for (const d of this.doc.dimensions) {
+      if (!this.doc.isTagVisible(d.tag ?? '')) continue;
       const a = new THREE.Vector3(...d.a).add(new THREE.Vector3(...d.offset));
       const b = new THREE.Vector3(...d.b).add(new THREE.Vector3(...d.offset));
       consider(d.id, a, b);
@@ -356,11 +363,14 @@ export class App {
       hoverGroup: this.hoverGroup,
       xray: this.xray,
       guides: this.guideList(),
-      dimensions: this.doc.dimensions.map((d) => {
+      dimensions: this.doc.dimensions.filter((d) => this.doc.isTagVisible(d.tag ?? '')).map((d) => {
         const a = new THREE.Vector3(...d.a);
         const b = new THREE.Vector3(...d.b);
-        return { id: d.id, a, b, offset: new THREE.Vector3(...d.offset), text: (d.detached ? '⚠ ' : '') + this.fmt(a.distanceTo(b)), detached: !!d.detached };
+        return { id: d.id, a, b, offset: new THREE.Vector3(...d.offset), text: (d.detached ? '⚠ ' : '') + dimensionText(d, this.fmt(a.distanceTo(b))), detached: !!d.detached };
       }),
+      notes: this.doc.notes.filter((n) => this.doc.isTagVisible(n.tag ?? '')).map((n) => ({ id: n.id, text: (n.detached ? '⚠ ' : '') + n.text, point: new THREE.Vector3(...n.point), offset: new THREE.Vector3(...(n.offset ?? [0, 0, 0])), detached: !!n.detached })),
+      materials: this.doc.materials,
+      images: this.doc.images,
       section: (() => {
         const s = this.doc.sections.find((x) => x.active);
         return s ? { point: new THREE.Vector3(...s.point), normal: new THREE.Vector3(...s.normal) } : null;

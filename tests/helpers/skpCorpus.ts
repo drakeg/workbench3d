@@ -2,6 +2,7 @@
 // writers, so the repo holds no one's drawings. Each model is written in both file families:
 // the classic one (SketchUp 2017 and earlier) and the zipped one (2021 and later).
 import { create, createVff } from 'openskp';
+import { png } from './png';
 
 export type Era = 'classic' | 'vff';
 export const ERAS: Era[] = ['classic', 'vff'];
@@ -90,6 +91,38 @@ export const CORPUS: Record<string, (era: Era) => ArrayBuffer> = {
     b.addSectionPlane([3, 3, 3], [0, 0, 1]);
     b.addScene('Front', [0, -100, 10], [0, 0, 10]);
     b.addScene('No hardware', [80, -80, 60], [0, 0, 0], { hiddenLayers: [hardware] });
+    return bytes(b);
+  },
+
+  /** A 2 × 2 picture laid by default, placed with pins and turned, stretched and on a painted copy; glass. */
+  textures: (era) => {
+    const b = start(era);
+    const checks = b.addTextureMaterial('Checks', png(2, 2, [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]]), 'checks.png', 4, 8);
+    const glass = b.addMaterial('Glass', [100, 150, 200, 255], 0.4);
+    const block = b.addComponentDefinition('Block', (d) => d.addFace([[0, 0, 0], [6, 0, 0], [6, 6, 0], [0, 6, 0]]));
+    b.addFace([[0, 0, 0], [16, 0, 0], [16, 8, 0], [0, 8, 0]], { material: checks });
+    b.addFace([[0, 0, 0], [16, 0, 0], [16, 0, 8], [0, 0, 8]], { material: checks, frontUv: [[[0, 0, 0], [0, 0]], [[0, 0, 8], [1, 0]], [[16, 0, 0], [0, -2]]] });
+    b.addFace([[0, 20, 0], [10, 20, 0], [10, 20, 10], [0, 20, 10]], { material: glass });
+    b.addInstance(block, { name: 'Papered', translation: [30, 0, 0], material: checks });
+    b.addInstance(block, { name: 'Glazed', translation: [40, 0, 0], material: glass });
+    return bytes(b);
+  },
+
+  /** Notes and dimensions, plain, with their own words, on a tag, hidden, and inside a part used twice. */
+  labels: (era) => {
+    const b = start(era);
+    const tag = b.addLayer('Sizes');
+    const shelf = b.addComponentDefinition('Shelf', (d) => {
+      boxFaces(d, 30, 10, 1);
+      d.addDimension([0, 0, 0], [30, 0, 0], -4);
+      d.addText('Glue here', [0, 0, 1], [2, -3, 4]);
+    });
+    b.addInstance(shelf, { name: 'Lower' });
+    b.addInstance(shelf, { name: 'Upper, turned', translation: [100, 0, 20], matrix3x3: [0, 1, 0, -1, 0, 0, 0, 0, 1] });
+    b.addDimension([0, 0, 0], [6, 8, 0], [0, 5, 0]);
+    b.addDimension([0, 50, 0], [12, 50, 0], [0, 0, 3], { text: 'about <>', layer: tag });
+    b.addDimension([0, 60, 0], [12, 60, 0], 3, { hidden: true });
+    b.addText('Two\nlines', [0, 50, 0], [0, 5, 5], { layer: tag });
     return bytes(b);
   },
 
