@@ -1,5 +1,6 @@
 // Turns a saved sheet into lines, fills and text on paper. The preview, PDF, SVG and DXF are all written
 // from this one list, so they can't disagree. Paper coordinates are inches from the top left, y down.
+import { dimensionText } from './document';
 import { Box3, Vector3 } from 'three';
 import type { Group, WorkbenchDocument } from './document';
 import { planeBasis } from './geom';
@@ -211,14 +212,14 @@ export function renderSheet(doc: WorkbenchDocument, plans: Plans, sheet: Sheet, 
       put.push(...dimension([x0, y1], [x1, y1], [0, 0.22], fmt((x1 - x0) * w.scale), marks.length ? 0.25 : 0.5), ...dimension([x1, y1], [x1, y0], [0.22, 0], fmt((y1 - y0) * w.scale), marks.length ? 0.25 : 0.5));
     }
     if (w.dims && flatView && w.group == null) for (const d of doc.dimensions) {
-      if (d.detached) continue;
+      if (d.detached || !doc.isTagVisible(d.tag ?? '')) continue;
       const [p, q, off] = [new Vector3(...d.a), new Vector3(...d.b), new Vector3(...d.offset)];
       // only dimensions seen true size: one leaning away would print a length that doesn't match the drawing
       if (Math.abs(q.clone().sub(p).dot(basis.n)) > 1e-3 || Math.abs(off.dot(basis.n)) > 1e-3 * Math.max(1, off.length())) continue;
       if (plane && [p, q].some((r) => planeOf(plane).distance(r) > 1e-3)) continue;
       const [a, c] = [at(p), at(q)];
       if (Math.hypot(a[0] - c[0], a[1] - c[1]) < 0.02) continue;
-      put.push(...dimension(a, c, [off.dot(basis.u) / w.scale, -off.dot(basis.v) / w.scale], fmt(p.distanceTo(q))));
+      put.push(...dimension(a, c, [off.dot(basis.u) / w.scale, -off.dot(basis.v) / w.scale], dimensionText(d, fmt(p.distanceTo(q)))));
     }
     const under = y1 + (marks.length ? 0.15 : 0) + (w.dims && w.dir !== 'iso' ? 0.5 : 0.25);
     put.push({ k: 'text', layer: 'TEXT', at: [(x0 + x1) / 2, under], text: `${title}   ${scaleText(w.scale)}`, size: 0.12, bold: true, color: INK, align: 'center' });

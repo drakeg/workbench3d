@@ -4,6 +4,8 @@
  * and falls back to download / file input elsewhere (Safari, Firefox).
  */
 
+import { contentId } from '../core/materials';
+
 export interface FileFilter {
   name: string;
   extensions: string[];
@@ -16,6 +18,8 @@ export interface FileTarget {
   name: string;
   path?: string; // desktop
   handle?: FileSystemFileHandleLike; // browser
+  /** The file's content when it was opened or last saved here, to notice changes made by something else. */
+  seen?: string;
 }
 
 interface FileSystemFileHandleLike {
@@ -36,6 +40,24 @@ function pickerTypes(filters: FileFilter[]) {
   }));
 }
 
+/** The file's text now, or null if it can't be read (deleted, moved, no permission): then there is nothing to protect. */
+async function currentText(t: FileTarget): Promise<string | null> {
+  try {
+    if (t.path) return await (await import('@tauri-apps/plugin-fs')).readTextFile(t.path);
+    if (t.handle) return await (await t.handle.getFile()).text();
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
+
+/** Whether something else (another window, a sync service, the command line) wrote the file since we last saw it. */
+export async function changedOnDisk(t: FileTarget): Promise<boolean> {
+  if (t.seen === undefined) return false;
+  const text = await currentText(t);
+  return text !== null && contentId(text) !== t.seen;
+}
+
 export async function saveFile(
   suggestedName: string,
   data: string | ArrayBuffer,
@@ -52,7 +74,7 @@ export async function saveFile(
     }
     if (typeof data === 'string') await fs.writeTextFile(path, data);
     else await fs.writeFile(path, new Uint8Array(data));
-    return { name: path.split(/[\\/]/).pop() ?? suggestedName, path };
+    return { name: path.split(/[\\/]/).pop() ?? suggestedName, path, ...(typeof data === 'string' ? { seen: contentId(data) } : {}) };
   }
   const w = window as PickerWindow;
   if (target?.handle || w.showSaveFilePicker) {
@@ -74,7 +96,7 @@ export async function saveFile(
         await writable.abort?.().catch(() => {});
         throw e;
       }
-      return { name: handle.name, handle };
+      return { name: handle.name, handle, ...(typeof data === 'string' ? { seen: contentId(data) } : {}) };
     }
   }
   const blob = new Blob([data], { type: 'application/octet-stream' });

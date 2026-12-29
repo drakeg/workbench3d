@@ -27,6 +27,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Command line and MCP server
+        run: npm run build:cli && node scripts/smoke-cli.mjs
       - name: End-to-end smoke test
         run: |
           npx vite preview --port 4173 &

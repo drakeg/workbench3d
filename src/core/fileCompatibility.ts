@@ -4,13 +4,17 @@
  * Add-on group.attributes is intentionally free-form user data.
  */
 const schema = {
-  document: ['format', 'version', 'units', 'nextGroupId', 'root', 'guides', 'dimensions', 'tags', 'scenes', 'sections', 'components', 'nextItemId'],
+  document: ['format', 'version', 'units', 'nextGroupId', 'root', 'guides', 'dimensions', 'tags', 'scenes', 'sections', 'components', 'nextItemId', 'materials', 'images', 'notes'],
   group: ['id', 'name', 'matrix', 'mesh', 'children', 'hidden', 'tag', 'componentId', 'attributes'],
   mesh: ['nextId', 'verts', 'faces', 'lines'],
-  face: ['id', 'outer', 'holes', 'color'],
+  face: ['id', 'outer', 'holes', 'color', 'material', 'uv'],
   units: ['system', 'fraction', 'mmDecimals'],
   guide: ['id', 'point', 'dir'],
-  dimension: ['id', 'a', 'b', 'offset', 'refA', 'refB', 'detached'],
+  dimension: ['id', 'a', 'b', 'offset', 'refA', 'refB', 'detached', 'text', 'tag'],
+  note: ['id', 'text', 'point', 'offset', 'ref', 'tag', 'detached'],
+  material: ['id', 'name', 'color', 'opacity', 'texture'],
+  texture: ['image', 'width', 'height'],
+  image: ['id', 'data'],
   tag: ['name', 'visible', 'color'],
   scene: ['name', 'camera', 'hiddenTags', 'activeSection'],
   camera: ['position', 'target', 'perspective'],
@@ -52,6 +56,9 @@ function check(value: unknown, kind: Kind, path: string): void {
       list('scenes', 'scene');
       list('sections', 'section');
       list('components', 'component');
+      list('materials', 'material');
+      list('images', 'image');
+      list('notes', 'note');
       break;
     case 'group':
       child('mesh', 'mesh');
@@ -59,6 +66,9 @@ function check(value: unknown, kind: Kind, path: string): void {
       break;
     case 'mesh':
       list('faces', 'face');
+      break;
+    case 'material':
+      child('texture', 'texture');
       break;
     case 'scene':
       child('camera', 'camera');

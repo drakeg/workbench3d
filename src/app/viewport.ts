@@ -3,6 +3,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { Group } from '../core/document';
+import type { MaterialDef } from '../core/materials';
 import { parseEdgeKey } from '../core/mesh';
 
 const LIGHT = {
@@ -67,6 +68,10 @@ export interface RenderState {
   xray: boolean;
   guides?: { point: THREE.Vector3; dir?: THREE.Vector3; id: number }[];
   dimensions?: { a: THREE.Vector3; b: THREE.Vector3; offset: THREE.Vector3; id: number; text: string; detached?: boolean }[];
+  notes?: { id: number; text: string; point: THREE.Vector3; offset: THREE.Vector3; detached?: boolean }[];
+  /** Pictures and see-through paints faces refer to by id. */
+  materials?: MaterialDef[];
+  images?: ReadonlyMap<string, string>;
   /** Active section plane: geometry on its positive side is cut away. */
   section?: { point: THREE.Vector3; normal: THREE.Vector3 } | null;
   /** Inactive section planes, drawn as outlines. */
@@ -101,6 +106,8 @@ export class Viewport {
   private pickMeshes: PickMesh[] = [];
   private lineMaterials: LineMaterial[] = [];
   private needsRender = true;
+  /** Decoded pictures by image id, kept across rebuilds. */
+  private pictures = new Map<string, THREE.Texture>();
   showGrid = true;
   width = 1;
   height = 1;
@@ -306,6 +313,12 @@ export class Viewport {
     for (const c of this.model.children) disposeDeep(c);
     this.model.clear();
     this.pickMeshes = [];
+    const materials = new Map((state.materials ?? []).map((m) => [m.id, m]));
+    const wanted = new Set((state.materials ?? []).map((m) => m.texture?.image));
+    for (const [id, t] of this.pictures) if (!wanted.has(id) || !state.images?.has(id)) {
+      t.dispose();
+      this.pictures.delete(id);
+    }
     const ctx = state.context;
     const inContextTree = new Set<number>();
     for (const g of ctx.walk()) inContextTree.add(g.id);
@@ -336,9 +349,8 @@ export class Viewport {
       const dim = editingInside && !inContextTree.has(g.id);
       const isCtx = g === ctx;
       // faces
-      const pos: number[] = [];
-      const col: number[] = [];
-      const triFace: number[] = [];
+      // one batch of plain faces, plus one for each picture or see-through paint
+      const batches = new Map<number, { pos: number[]; col: number[]; uv: number[]; triFace: number[]; map: THREE.Texture | null; opacity: number }>();
       const c = new THREE.Color();
       const world = new Map<number, THREE.Vector3>();
       const W = (id: number) => {
@@ -350,7 +362,16 @@ export class Viewport {
         return p;
       };
       for (const f of mesh.faces.values()) {
-        c.set(f.color ?? COLORS.face);
+        const def = f.material != null ? materials.get(f.material) : undefined;
+        const map = def?.texture ? this.picture(def.texture.image, state.images) : null;
+        const opacity = def?.opacity ?? 1;
+        const key = def && (map || opacity < 1) ? def.id : -1;
+        let batch = batches.get(key);
+        if (!batch) batches.set(key, (batch = { pos: [], col: [], uv: [], triFace: [], map, opacity }));
+        const { pos, col, uv, triFace } = batch;
+        const at = map ? mesh.textureMap(f) : null;
+        if (at) c.set(0xffffff);
+        else c.set(f.color ?? COLORS.face);
         const sel = isCtx && state.selectedFaces.has(f.id);
         const hov = state.hoverFace && state.hoverFace.groupId === g.id && state.hoverFace.faceId === f.id;
         for (const tri of mesh.triangulateFace(f)) {
@@ -358,23 +379,31 @@ export class Viewport {
             const p = W(id);
             pos.push(p.x, p.y, p.z);
             col.push(c.r, c.g, c.b);
+            if (at) {
+              const q = mesh.v(id);
+              uv.push((at[0] * q.x + at[1] * q.y + at[2] * q.z + at[3]) / def!.texture!.width, (at[4] * q.x + at[5] * q.y + at[6] * q.z + at[7]) / def!.texture!.height);
+            }
             if (sel) selFaceTris.push(p.x, p.y, p.z);
             if (hov) hoverTris.push(p.x, p.y, p.z);
           }
           triFace.push(f.id);
         }
       }
-      if (pos.length) {
+      for (const { pos, col, uv, triFace, map, opacity: paint } of batches.values()) {
+        if (!pos.length) continue;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
         geo.computeVertexNormals();
-        const transparent = dim || state.xray;
+        if (map) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        const opacity = Math.min(paint, dim ? 0.25 : state.xray ? 0.45 : 1);
+        const transparent = opacity < 1;
         const front = new THREE.MeshLambertMaterial({
           vertexColors: true,
+          map,
           side: THREE.FrontSide,
           transparent,
-          opacity: dim ? 0.25 : state.xray ? 0.45 : 1,
+          opacity,
           depthWrite: !transparent,
           polygonOffset: true,
           polygonOffsetFactor: 1,
@@ -384,7 +413,7 @@ export class Viewport {
           color: COLORS.back,
           side: THREE.BackSide,
           transparent,
-          opacity: dim ? 0.25 : state.xray ? 0.45 : 1,
+          opacity,
           depthWrite: !transparent,
           polygonOffset: true,
           polygonOffsetFactor: 1,
@@ -469,6 +498,20 @@ export class Viewport {
     this.requestRender();
   }
 
+  private picture(id: string, images?: ReadonlyMap<string, string>): THREE.Texture | null {
+    const data = images?.get(id);
+    if (!data) return null;
+    let t = this.pictures.get(id);
+    if (!t) {
+      t = new THREE.TextureLoader().load(data, () => this.requestRender());
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      this.pictures.set(id, t);
+    }
+    return t;
+  }
+
   // ---------- guides, dimensions, section planes ----------
 
   private buildAnnotations(state: RenderState): void {
@@ -522,6 +565,18 @@ export class Viewport {
       el.dataset.id = String(d.id);
       this.labelLayer.append(el);
       this.labels.push({ el, pos: a2.clone().add(b2).multiplyScalar(0.5) });
+    }
+    for (const n of state.notes ?? []) {
+      const p = n.point;
+      const q = p.clone().add(n.offset);
+      if (n.offset.lengthSq() > 1e-9) (sel.has(n.id) ? dimSel : dim).push(p.x, p.y, p.z, q.x, q.y, q.z);
+      const el = document.createElement('div');
+      el.className = `dim-label note-label${sel.has(n.id) ? ' selected' : ''}${n.detached ? ' detached' : ''}`;
+      el.textContent = n.text;
+      if (n.detached) el.title = 'What this note pointed at was deleted or changed; it no longer moves with it.';
+      el.dataset.id = String(n.id);
+      this.labelLayer.append(el);
+      this.labels.push({ el, pos: q });
     }
     if (dim.length) this.annotations.add(this.segments(dim, this.lineMat('dimension', COLORS.dimension, 1.2)));
     if (dimSel.length) this.annotations.add(this.segments(dimSel, this.lineMat('dimensionsel', COLORS.select, 1.8)));

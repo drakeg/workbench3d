@@ -11,6 +11,7 @@ src/
                    loose lines. addPolygon / addLine / pushPull / splitEdge / erase…
     followMe.ts    Follow Me: ordering a path of edges and sweeping a face along it into a closed solid.
     document.ts    Group tree (each group = mesh + transform), undo/redo, serialization.
+    materials.ts   Pictures and see-through paint that faces refer to.
     export.ts      STL and OBJ export.
   app/
     app.ts         Ties everything together: tools, commands, selection, editing context,
@@ -32,6 +33,8 @@ src/
   tools/           One class per tool, all implementing the Tool interface in tool.ts.
   plugins/api.ts   The add-on API and the add-on manager.
   ui/              Menus, toolbar, side panels, status bar, dialogs/forms.
+cli/               Command line and MCP server for Node (docs/CLI.md): files.ts guards the folder, operations.ts
+                   changes models, service.ts and mcp.ts expose them. Uses only core/.
 addons/            Built-in add-ons (Lumber, Steel, Cabinet Builder, Joinery, Cut List); they only use the public API.
 src-tauri/         Desktop shell (Rust): window state, files opened from Finder/Explorer, quit handling.
 icons-src/         Icon sources: macOS (rounded square on Apple's grid), Windows (no plate), web/Linux.
@@ -99,4 +102,6 @@ JSON:
 }
 ```
 
-If you change the format, bump `version` and add a migration in `WorkbenchDocument.restore`.
+Optional fields, written only when used so other files stay readable by older versions: `materials` (`{ id, name, color, opacity?, texture?: { image, width, height } }`), `images` (`{ id, data }`, base64 bitmap data only), `notes`, and on a face `material` and `uv` (picture position in inches, see `TextureMap` in `mesh.ts`). `fileCompatibility.ts` lists every known field; a version that doesn't know one refuses the file instead of losing data. Picture data is left out of undo steps.
+
+If you change the meaning of a field or remove one, bump `version` and add a migration in `WorkbenchDocument.restore`.

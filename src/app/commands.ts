@@ -6,8 +6,9 @@ import { App, isMac } from './app';
 import { isDesktopApp, isWindows } from './os';
 import { copySelection, hasClip, paste } from './clipboard';
 import { settings } from './settings';
-import { FileTarget, openBinaryFile, openFile, saveFile, store } from './platform';
+import { FileTarget, changedOnDisk, openBinaryFile, openFile, saveFile, store } from './platform';
 import { importSkpModel, parseSkpFile } from '../core/importSkp';
+import { contentId } from '../core/materials';
 import { importSTL } from '../core/importStl';
 import { dialog, form } from '../ui/dialogs';
 import { shortcutsEditor } from '../ui/shortcutsEditor';
@@ -51,6 +52,15 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
   };
 
   const save = async (as: boolean): Promise<boolean> => {
+    if (!as && target && (await changedOnDisk(target))) {
+      const choice = await dialog(
+        'The file has changed',
+        `<p>Something else changed “${esc(target.name)}” after you opened or last saved it. Replacing it loses that change.</p>`,
+        ['Cancel', 'Replace', 'Save a Copy…'],
+      );
+      if (choice === 'Save a Copy…') as = true;
+      else if (choice !== 'Replace') return false;
+    }
     const revision = app.doc.revision;
     const t = await saveFile(`${baseName()}.wb3d`, JSON.stringify(app.doc.toJSON(), null, 1), MODEL_FILTER, as ? null : target);
     if (!t) return false;
@@ -138,7 +148,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
     },
     { id: 'file.save', label: 'Save', menu: 'File', shortcut: 'Mod+S', run: async () => { await saveOrExplain(false); } },
     // Mac apps duplicate a document rather than "Save As"
-    { id: 'file.saveAs', label: isMac ? 'Duplicate…' : 'Save As…', menu: 'File', shortcut: 'Mod+Shift+S', run: async () => { await save(true); } },
+    { id: 'file.saveAs', label: isMac ? 'Duplicate…' : 'Save As…', menu: 'File', shortcut: 'Mod+Shift+S', run: async () => { await saveOrExplain(true); } },
     {
       id: 'file.import',
       label: 'Import…',
@@ -416,10 +426,34 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
           for (const g of groups) g.parent?.remove(g);
           app.doc.guides = app.doc.guides.filter((x) => !items.has(x.id));
           app.doc.dimensions = app.doc.dimensions.filter((x) => !items.has(x.id));
+          app.doc.notes = app.doc.notes.filter((x) => !items.has(x.id));
           app.doc.deleteSections(items);
           app.doc.purgeComponents();
         });
         app.clearSelection();
+      },
+    },
+    {
+      id: 'edit.labelText',
+      label: 'Edit Text…',
+      menu: 'Edit',
+      enabled: () => app.selectedItems.size === 1 && [...app.doc.notes, ...app.doc.dimensions.filter((d) => d.text)].some((x) => app.selectedItems.has(x.id)),
+      run: async () => {
+        const id = [...app.selectedItems][0];
+        const note = app.doc.notes.find((x) => x.id === id);
+        const now = note?.text ?? app.doc.dimensions.find((x) => x.id === id)?.text;
+        if (now === undefined) return;
+        const v = await form(note ? 'Note' : 'Dimension Text', [{ name: 'text', label: note ? 'Text' : 'Text (<> shows the measurement; blank goes back to it)', type: 'text', value: now }], app.doc.units, 'Apply');
+        if (!v) return;
+        const text = String(v.text).trim();
+        if (text === now || (note && !text)) return;
+        app.doc.transact('Edit Text', () => {
+          const n = app.doc.notes.find((x) => x.id === id);
+          const d = app.doc.dimensions.find((x) => x.id === id);
+          if (n) n.text = text;
+          else if (d && text) d.text = text;
+          else if (d) delete d.text;
+        });
       },
     },
     {
@@ -809,7 +843,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
   function openText(text: string, t: FileTarget) {
     app.doc.load(text);
     app.contextId = 0;
-    target = t.handle || t.path ? t : null;
+    target = t.handle || t.path ? { ...t, seen: contentId(text) } : null;
     setName(t.name);
     if (t.path) addRecent(t.name, t.path);
     // the model it replaced was saved or given up, so it must not come back at the next start
@@ -882,9 +916,19 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       const parts = [n(r.faces, 'face'), n(r.groups, 'group or component', 'groups and components')];
       if (r.tags) parts.push(n(r.tags, 'tag'));
       if (r.scenes) parts.push(n(r.scenes, 'scene'));
-      let msg = `Imported ${name}: ${parts.join(', ')}.`;
-      if (r.skipped.length) msg += ` Not imported yet: ${r.skipped.join(', ')}.`;
-      app.toast(msg);
+      if (r.textures) parts.push(n(r.textures, 'picture'));
+      if (r.notes) parts.push(n(r.notes, 'note'));
+      if (r.dimensions) parts.push(n(r.dimensions, 'dimension'));
+      const summary = `Imported ${name}: ${parts.join(', ')}.`;
+      if (!r.skipped.length) return app.toast(summary);
+      const imported = app.doc.revision;
+      const choice = await dialog(
+        'Some things were left out',
+        `<p>${esc(summary)}</p><p>These did not come across, or not exactly:</p><ul class="import-skipped">${r.skipped.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p>The SketchUp file itself was not changed.</p>`,
+        ['Undo Import', 'Keep'],
+      );
+      // only while the import is still the last change
+      if (choice === 'Undo Import' && app.doc.revision === imported) app.doc.undo();
     } catch (e) {
       app.toast(`Couldn't import ${name}: ${(e as Error).message ?? e}`, 'error');
     }

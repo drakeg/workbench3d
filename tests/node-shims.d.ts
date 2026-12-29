@@ -7,3 +7,6 @@ declare module 'node:vm' {
   export function createContext(sandbox?: object): object;
   export function runInContext(code: string, context: object): unknown;
 }
+declare module 'node:zlib' {
+  export function deflateSync(data: Uint8Array): Uint8Array;
+}

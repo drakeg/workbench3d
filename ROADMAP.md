@@ -52,7 +52,8 @@ Long-term capabilities and rough priorities, open to discussion in issues. The a
 - ✅ glTF/GLB export
 - ✅ DXF and SVG cutting profiles (CNC/laser)
 - ✅ SketchUp `.skp` import (2013 and later): groups, components, colours, tags, scenes, guides
-- [ ] SketchUp import: textures, soft/smooth edges, text and dimensions
+- ✅ SketchUp import: textures, see-through paint, text and linear dimensions (web; Mac pending)
+- [ ] SketchUp import: soft/smooth edges, section planes, placed images
 - ✅ STL import (binary and ASCII; user-specified units)
 - [ ] OBJ import
 - [ ] 3MF export for 3D printing

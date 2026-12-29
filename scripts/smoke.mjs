@@ -706,6 +706,100 @@ check('imports a SketchUp file as one group with its components and tags',
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/skp-import.png` });
 
+// WB-035: pictures, glass, notes and dimensions from a SketchUp file, and what was left out
+await reset();
+{
+  const { create } = await import('openskp');
+  const { png } = await import('../tests/helpers/png.ts');
+  const b = create();
+  const checks = b.addTextureMaterial('Checks', png(2, 2, [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]]), 'checks.png', 8, 8);
+  const glass = b.addMaterial('Glass', [100, 150, 200, 255], 0.4);
+  b.addFace([[0, 0, 0], [16, 0, 0], [16, 16, 0], [0, 16, 0]], { material: checks });
+  b.addFace([[20, 0, 0], [30, 0, 0], [30, 10, 0], [20, 10, 0]], { material: glass });
+  b.addDimension([0, 0, 0], [16, 0, 0], -4, { text: 'about <>' });
+  b.addText('Glue <b>here</b>', [16, 16, 0], [4, 4, 0]);
+  b.addSectionPlane([3, 3, 3], [0, 0, 1]);
+  const load = () => page.evaluate((b64) => {
+    void window.workbench.importFile('rich.skp', Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
+  }, Buffer.from(b.toBytes()).toString('base64'));
+  const leftOut = page.locator('.modal:has-text("Some things were left out")');
+  await load();
+  await leftOut.waitFor();
+  check('the import says what it left out', (await leftOut.locator('.import-skipped li').allTextContents()).join() === 'section planes');
+  await leftOut.locator('button', { hasText: 'Undo Import' }).click();
+  check('Undo Import takes everything back', await page.evaluate(() => { const d = window.workbench.doc; return !d.root.children.length && !d.notes.length && !d.dimensions.length && !d.toJSON().images; }));
+  await load();
+  await leftOut.waitFor();
+  await leftOut.locator('button', { hasText: 'Keep' }).click();
+  await page.evaluate(() => { const a = window.workbench; a.clearSelection(); a.vp.setStandardView('top', a.modelBounds()); });
+  await page.waitForTimeout(400);
+  const seen = await page.evaluate(async () => {
+    const a = window.workbench;
+    const img = new Image();
+    img.src = a.vp.screenshot();
+    await img.decode();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.width, img.height];
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const V = a.vp.target.constructor;
+    const at = (x, y) => { const p = a.vp.project(new V(x, y, 0)); const k = img.width / a.vp.width; return [...g.getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data].slice(0, 3); };
+    return { blue: at(2, 2), yellow: at(6, 2), red: at(2, 6), green: at(6, 6), again: at(10, 10), labels: [...document.querySelectorAll('.dim-label')].map((e) => e.textContent) };
+  });
+  const is = ([r, g, b], R, G, B) => [[r, R], [g, G], [b, B]].every(([v, on]) => (on ? v > 120 : v < 90));
+  check('a picture is the right way up and repeats at its size', is(seen.blue, 0, 0, 1) && is(seen.yellow, 1, 1, 0) && is(seen.red, 1, 0, 0) && is(seen.green, 0, 1, 0) && is(seen.again, 0, 0, 1), seen);
+  check('dimension words and notes are shown as plain text', seen.labels.length === 2 && seen.labels.some((t) => /^about 1' ?-?4"$/.test(t)) && seen.labels.includes('Glue <b>here</b>'), seen.labels);
+  await page.screenshot({ path: `${out}/skp-fidelity.png` });
+  const reopened = await page.evaluate(() => { const d = window.workbench.doc; const t = d.serialize(); d.load(t); return d.serialize() === t && d.images.size === 1; });
+  check('pictures and notes survive save and reopen', reopened);
+  await page.waitForTimeout(200); // labels are placed when the next frame is drawn
+  const note = await page.locator('.note-label').boundingBox();
+  await page.keyboard.press('Space');
+  await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);
+  await page.locator('.actions button', { hasText: 'Edit text…' }).click();
+  await page.locator('.modal input').fill('Clamp here');
+  await page.locator('.modal-footer button.primary').click();
+  await page.waitForFunction(() => window.workbench.doc.notes[0]?.text === 'Clamp here');
+  await page.keyboard.press('Delete');
+  check('a note can be edited and deleted', await page.evaluate(() => window.workbench.doc.notes.length === 0));
+}
+
+// WB-025: a file changed by something else is not silently replaced by Save
+await page.evaluate(() => {
+  window.realOpen = window.showOpenFilePicker;
+  const w = (window.disk = { text: '', writes: 0 });
+  const d = window.workbench.doc;
+  d.dirty = false;
+  w.text = d.serialize();
+  const handle = { name: 'shared.wb3d', getFile: async () => new File([w.text], 'shared.wb3d'), createWritable: async () => { let t = ''; return { write: async (x) => { t = x; }, close: async () => { w.text = t; w.writes++; } }; } };
+  window.showOpenFilePicker = async () => [handle];
+  window.workbench.runCommand('file.open');
+});
+await page.waitForFunction(() => window.workbench.fileName === 'shared.wb3d');
+{
+  // the app runs one command once when asked twice within 150 ms
+  const pause = () => page.waitForTimeout(200);
+  const edit = async () => { await pause(); await page.evaluate(() => { const d = window.workbench.doc; d.transact('Edit', () => d.root.add(d.newGroup('Mine'))); window.workbench.runCommand('file.save'); }); };
+  const changed = page.locator('.modal:has-text("The file has changed")');
+  await edit();
+  await page.waitForFunction(() => window.disk.writes === 1);
+  await edit();
+  await page.waitForFunction(() => window.disk.writes === 2);
+  check('saving again after our own save asks nothing', (await changed.count()) === 0);
+  await page.evaluate(() => { window.disk.text = 'from elsewhere'; });
+  await edit();
+  await changed.waitFor();
+  await changed.locator('button', { hasText: 'Cancel' }).click();
+  check('Save stops when the file was changed elsewhere', await page.evaluate(() => window.disk.text === 'from elsewhere' && window.workbench.doc.dirty));
+  await pause();
+  await page.evaluate(() => window.workbench.runCommand('file.save'));
+  await changed.waitFor();
+  await changed.locator('button', { hasText: 'Replace' }).click();
+  await page.waitForFunction(() => window.disk.writes === 3);
+  check('Replace saves our version', await page.evaluate(() => JSON.parse(window.disk.text).format === 'workbench3d' && !window.workbench.doc.dirty));
+  await page.evaluate(() => { window.showOpenFilePicker = window.realOpen; });
+}
+
 // WB-026/027/028: a cabinet with dados, mortised doors and drilling, through the real dialogs.
 await reset();
 await page.evaluate(() => { window.workbench.runCommand('cabinet.build'); });

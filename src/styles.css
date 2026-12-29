@@ -947,6 +947,12 @@ table.shortcuts td:last-child {
   font-weight: 600;
   white-space: nowrap;
 }
+.note-label {
+  white-space: pre-line;
+  width: max-content;
+  max-width: 240px;
+  font-weight: 500;
+}
 .dim-label.selected {
   border-color: var(--accent);
   color: var(--accent);

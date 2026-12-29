@@ -21,12 +21,39 @@ export interface Face {
   outer: number[];
   holes: number[][];
   color?: string;
+  /** Id of a document material (a picture and/or see-through paint). `color` is its flat stand-in. */
+  material?: number;
+  /** Where the material's picture lies; without it the picture is laid flat from the face's own frame. */
+  uv?: TextureMap;
+}
+
+/**
+ * Picture position over a mesh's own coordinates, in inches across and up the picture from its
+ * lower left corner: u = [0..2]·p + [3], v = [4..6]·p + [7]. The picture repeats every
+ * width × height of its material.
+ */
+export type TextureMap = [number, number, number, number, number, number, number, number];
+/** What a new face takes from the face it was made from. */
+export type FacePaint = Pick<Face, 'color' | 'material' | 'uv'>;
+
+/** The u and v directions of an unplaced picture on a face with normal n. */
+export function textureAxes(n: Vector3): [Vector3, Vector3] {
+  if (Math.hypot(n.x, n.y) < 1e-6) return [new Vector3(1, 0, 0), new Vector3(0, n.z < 0 ? -1 : 1, 0)];
+  const x = new Vector3(-n.y, n.x, 0).normalize();
+  return [x, new Vector3().crossVectors(n, x).normalize()];
+}
+
+/** Paint a face one flat colour, taking off any picture. */
+export function paintFace(f: Face, color: string | undefined): void {
+  f.color = color;
+  delete f.material;
+  delete f.uv;
 }
 
 export interface MeshJSON {
   nextId: number;
   verts: [number, number, number, number][];
-  faces: { id: number; outer: number[]; holes: number[][]; color?: string }[];
+  faces: { id: number; outer: number[]; holes: number[][]; color?: string; material?: number; uv?: TextureMap }[];
   lines: [number, number][];
 }
 
@@ -37,6 +64,22 @@ export function edgeKey(a: number, b: number): string {
 export function parseEdgeKey(k: string): [number, number] {
   const [a, b] = k.split(':').map(Number);
   return [a, b];
+}
+
+function paintOf(f: FacePaint): FacePaint {
+  return {
+    ...(f.color ? { color: f.color } : {}),
+    ...(f.material != null ? { material: f.material, ...(f.uv?.length === 8 && f.uv.every(Number.isFinite) ? { uv: [...f.uv] as TextureMap } : {}) } : {}),
+  };
+}
+
+/** The picture position after its face is moved, turned or stretched by m. */
+export function movedTexture(t: TextureMap, m: Matrix4): TextureMap {
+  const e = m.clone().invert().elements;
+  const row = (a: number, b: number, c: number, d: number) => [
+    a * e[0] + b * e[1] + c * e[2], a * e[4] + b * e[5] + c * e[6], a * e[8] + b * e[9] + c * e[10], a * e[12] + b * e[13] + c * e[14] + d,
+  ];
+  return [...row(t[0], t[1], t[2], t[3]), ...row(t[4], t[5], t[6], t[7])] as TextureMap;
 }
 
 function loopEdges(loop: number[]): [number, number][] {
@@ -197,13 +240,13 @@ export class Mesh {
   }
 
   /** Create a face from vertex loops, normalizing winding. Loose lines on its edges are absorbed. */
-  addFace(outer: number[], holes: number[][] = [], color?: string): Face {
+  addFace(outer: number[], holes: number[][] = [], paint?: string | FacePaint): Face {
     const n = polygonNormal(this.loopPoints(outer));
     const fixedHoles = holes.map((h) => {
       const hn = polygonNormal(this.loopPoints(h));
       return hn.dot(n) > 0 ? [...h].reverse() : [...h];
     });
-    const face: Face = { id: this.nextId++, outer: [...outer], holes: fixedHoles, color };
+    const face: Face = { id: this.nextId++, outer: [...outer], holes: fixedHoles, ...paintOf(typeof paint === 'string' ? { color: paint } : paint ?? {}) };
     this.faces.set(face.id, face);
     for (const k of this.faceEdgeKeys(face)) this.lines.delete(k);
     return face;
@@ -230,7 +273,7 @@ export class Mesh {
       const n = polygonNormal(points);
       const loop = n.dot(hostN) > 0 ? ids : [...ids].reverse();
       host.holes.push([...loop].reverse());
-      return this.addFace(loop, [], host.color);
+      return this.addFace(loop, [], host);
     }
     const ids = points.map((p) => this.vertexAt(p));
     const before = new Set(this.faces.keys());
@@ -334,8 +377,8 @@ export class Mesh {
       const loopA = walk(f.outer, i, j).concat([...interior].reverse());
       const loopB = walk(f.outer, j, i).concat(interior);
       this.faces.delete(f.id);
-      const fa = this.addFace(loopA, [], f.color);
-      const fb = this.addFace(loopB, [], f.color);
+      const fa = this.addFace(loopA, [], f);
+      const fb = this.addFace(loopB, [], f);
       for (const h of f.holes) {
         const target = this.pointInFaceLoose(fa, this.v(h[0])) ? fa : fb;
         target.holes.push(h);
@@ -430,7 +473,21 @@ export class Mesh {
     return s;
   }
 
+  /** Where a face's picture lies, placed or not. */
+  textureMap(face: Face): TextureMap {
+    if (face.uv) return [...face.uv];
+    const [u, v] = textureAxes(this.normal(face));
+    return [u.x, u.y, u.z, 0, v.x, v.y, v.z, 0];
+  }
+
   applyMatrix(vertIds: Iterable<number>, m: Matrix4): void {
+    vertIds = [...vertIds];
+    // a picture rides along with a face that moves as a whole
+    const placed = [...this.faces.values()].filter((f) => f.material != null);
+    if (placed.length) {
+      const moved = new Set(vertIds);
+      for (const f of placed) if (this.faceVertexIds(f).every((v) => moved.has(v))) f.uv = movedTexture(this.textureMap(f), m);
+    }
     for (const id of vertIds) this.verts.get(id)?.applyMatrix4(m);
   }
 
@@ -484,14 +541,14 @@ export class Mesh {
           continue;
         }
         const quad = [a, b, map.get(b)!, map.get(a)!];
-        this.addFace(reverseSides ? quad.reverse() : quad, [], face.color);
+        this.addFace(reverseSides ? quad.reverse() : quad, [], { color: face.color, material: face.material });
       }
     }
     for (const f of touched) this.removeSpikes(f);
     const top = this.addFace(
       face.outer.map((id) => map.get(id)!),
       face.holes.map((h) => h.map((id) => map.get(id)!)),
-      face.color,
+      face,
     );
     if (!shared && d < 0) this.reverseFace(top);
     if (shared) this.faces.delete(faceId);
@@ -555,7 +612,7 @@ export class Mesh {
     if (!pts) return null;
     if (d > 0) return this.addPolygon(pts);
     const ids = pts.map((p) => this.newVertex(p));
-    return this.addFace(ids, [[...face.outer].reverse()], face.color);
+    return this.addFace(ids, [[...face.outer].reverse()], face);
   }
 
   // ---------- copy / split / merge ----------
@@ -571,7 +628,7 @@ export class Mesh {
     for (const fid of faceIds) {
       const f = this.faces.get(fid);
       if (!f) continue;
-      out.addFace(f.outer.map(mv), f.holes.map((h) => h.map(mv)), f.color);
+      out.addFace(f.outer.map(mv), f.holes.map((h) => h.map(mv)), f);
     }
     for (const k of edgeKeys) {
       const [a, b] = parseEdgeKey(k);
@@ -607,7 +664,8 @@ export class Mesh {
     }
     const faces: number[] = [];
     for (const f of other.faces.values()) {
-      const nf = this.addFace(f.outer.map((x) => map.get(x)!), f.holes.map((h) => h.map((x) => map.get(x)!)), f.color);
+      const nf = this.addFace(f.outer.map((x) => map.get(x)!), f.holes.map((h) => h.map((x) => map.get(x)!)), f);
+      if (m && nf.material != null) nf.uv = movedTexture(other.textureMap(f), m);
       faces.push(nf.id);
     }
     const lines: string[] = [];
@@ -665,7 +723,7 @@ export class Mesh {
         id: f.id,
         outer: [...f.outer],
         holes: f.holes.map((h) => [...h]),
-        ...(f.color ? { color: f.color } : {}),
+        ...paintOf(f),
       })),
       lines: [...this.lines].map(parseEdgeKey),
     };
@@ -675,7 +733,7 @@ export class Mesh {
     const m = new Mesh();
     m.nextId = j.nextId;
     for (const [id, x, y, z] of j.verts) m.verts.set(id, new Vector3(x, y, z));
-    for (const f of j.faces) m.faces.set(f.id, { id: f.id, outer: [...f.outer], holes: f.holes.map((h) => [...h]), color: f.color });
+    for (const f of j.faces) m.faces.set(f.id, { id: f.id, outer: [...f.outer], holes: f.holes.map((h) => [...h]), ...paintOf(f) });
     for (const [a, b] of j.lines) m.lines.add(edgeKey(a, b));
     return m;
   }

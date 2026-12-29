@@ -49,6 +49,9 @@ function describeModel(doc: WorkbenchDocument) {
     tags: doc.tags.map((t) => `${t.name}${t.visible ? '' : ' (hidden)'}`),
     scenes: doc.scenes.map((s) => ({ name: s.name, position: s.camera.position.map(r), target: s.camera.target.map(r), hiddenTags: s.hiddenTags })),
     guides: doc.guides.map((g) => ({ point: g.point.map(r), dir: g.dir?.map(r) })),
+    ...(doc.materials.length ? { materials: doc.materials.map((m) => ({ name: m.name, color: m.color, opacity: m.opacity, size: m.texture && [m.texture.width, m.texture.height] })) } : {}),
+    ...(doc.notes.length ? { notes: doc.notes.map((n) => ({ text: n.text, point: n.point.map(r), offset: n.offset?.map(r), tag: n.tag, on: n.ref && doc.findGroup(n.ref.group)?.name })) } : {}),
+    ...(doc.dimensions.length ? { dimensions: doc.dimensions.map((d) => ({ a: d.a.map(r), b: d.b.map(r), offset: d.offset.map(r), text: d.text, tag: d.tag, on: [d.refA, d.refB].map((x) => (x ? doc.findGroup(x.group)?.name : 'free')) })) } : {}),
   };
 }
 
@@ -58,7 +61,7 @@ describe.each(ERAS)('WB-024: SketchUp import corpus, %s files', (era) => {
     expect({ ...describeModel(doc), skipped: [...result.skipped].sort() }).toMatchSnapshot();
   });
 
-  it.each(Object.keys(CORPUS).filter((n) => n !== 'annotated'))('%s lands where openskp’s own scene puts it', (name) => {
+  it.each(Object.keys(CORPUS).filter((n) => !['annotated', 'labels'].includes(n)))('%s lands where openskp’s own scene puts it', (name) => {
     const { file, result } = load(name, era);
     const s = buildScene(file).bounds!;
     // openskp's scene is in metres, Y-up: (x, y, z) -> (x, z, -y)

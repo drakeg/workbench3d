@@ -5,6 +5,31 @@ exports[`WB-024: SketchUp import corpus, classic files > annotated matches its m
   "components": [
     "Block",
   ],
+  "dimensions": [
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        6,
+        0,
+        0,
+      ],
+      "offset": [
+        0,
+        3,
+        0,
+      ],
+      "on": [
+        "Tagged",
+        "Tagged",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+  ],
   "guides": [
     {
       "dir": [
@@ -67,6 +92,23 @@ exports[`WB-024: SketchUp import corpus, classic files > annotated matches its m
       ],
     },
   ],
+  "notes": [
+    {
+      "offset": [
+        15,
+        15,
+        15,
+      ],
+      "on": "Tagged",
+      "point": [
+        0,
+        0,
+        6,
+      ],
+      "tag": undefined,
+      "text": "Check fit",
+    },
+  ],
   "scenes": [
     {
       "hiddenTags": [],
@@ -100,9 +142,7 @@ exports[`WB-024: SketchUp import corpus, classic files > annotated matches its m
     },
   ],
   "skipped": [
-    "dimensions",
     "section planes",
-    "text",
   ],
   "tags": [
     "Hardware",
@@ -129,6 +169,192 @@ exports[`WB-024: SketchUp import corpus, classic files > cutouts matches its mod
   "scenes": [],
   "skipped": [],
   "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, classic files > labels matches its model snapshot 1`] = `
+{
+  "components": [
+    "Shelf",
+  ],
+  "dimensions": [
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        30,
+        0,
+        0,
+      ],
+      "offset": [
+        0,
+        -4,
+        0,
+      ],
+      "on": [
+        "Lower",
+        "Lower",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        100,
+        0,
+        20,
+      ],
+      "b": [
+        100,
+        -30,
+        20,
+      ],
+      "offset": [
+        -4,
+        0,
+        0,
+      ],
+      "on": [
+        "Upper, turned",
+        "Upper, turned",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        6,
+        8,
+        0,
+      ],
+      "offset": [
+        -2.4,
+        1.8,
+        0,
+      ],
+      "on": [
+        "Lower",
+        "free",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        0,
+        50,
+        0,
+      ],
+      "b": [
+        12,
+        50,
+        0,
+      ],
+      "offset": [
+        0,
+        0,
+        3,
+      ],
+      "on": [
+        "free",
+        "free",
+      ],
+      "tag": "Sizes",
+      "text": "about <>",
+    },
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 -30 0 to 110 10 21",
+      "colors": [],
+      "faces": 0,
+      "name": "labels",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 30 10 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Shelf",
+          "faces": 6,
+          "name": "Lower",
+        },
+        {
+          "bounds": "100 -30 20 to 110 0 21",
+          "colors": [
+            "none",
+          ],
+          "component": "Shelf",
+          "faces": 6,
+          "name": "Upper, turned",
+        },
+      ],
+    },
+  ],
+  "notes": [
+    {
+      "offset": [
+        2,
+        -3,
+        4,
+      ],
+      "on": "Lower",
+      "point": [
+        0,
+        0,
+        1,
+      ],
+      "tag": undefined,
+      "text": "Glue here",
+    },
+    {
+      "offset": [
+        -3,
+        -2,
+        4,
+      ],
+      "on": "Upper, turned",
+      "point": [
+        100,
+        0,
+        21,
+      ],
+      "tag": undefined,
+      "text": "Glue here",
+    },
+    {
+      "offset": [
+        0,
+        5,
+        5,
+      ],
+      "on": undefined,
+      "point": [
+        0,
+        50,
+        0,
+      ],
+      "tag": "Sizes",
+      "text": "Two
+lines",
+    },
+  ],
+  "scenes": [],
+  "skipped": [
+    "hidden dimensions",
+  ],
+  "tags": [
+    "Sizes",
+  ],
 }
 `;
 
@@ -247,6 +473,66 @@ exports[`WB-024: SketchUp import corpus, classic files > paint matches its model
 }
 `;
 
+exports[`WB-024: SketchUp import corpus, classic files > textures matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [],
+  "materials": [
+    {
+      "color": "#7f7f3f",
+      "name": "Checks",
+      "opacity": undefined,
+      "size": [
+        8,
+        4,
+      ],
+    },
+    {
+      "color": "#6496c8",
+      "name": "Glass",
+      "opacity": 0.4,
+      "size": undefined,
+    },
+  ],
+  "model": [
+    {
+      "bounds": "0 0 0 to 46 20 10",
+      "colors": [
+        "#6496c8",
+        "#7f7f3f",
+      ],
+      "faces": 3,
+      "name": "textures",
+      "parts": [
+        {
+          "bounds": "30 0 0 to 36 6 0",
+          "colors": [
+            "#7f7f3f",
+          ],
+          "component": "Block",
+          "faces": 1,
+          "name": "Papered",
+        },
+        {
+          "bounds": "40 0 0 to 46 6 0",
+          "colors": [
+            "#6496c8",
+          ],
+          "component": "Block",
+          "faces": 1,
+          "name": "Glazed",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
 exports[`WB-024: SketchUp import corpus, classic files > transforms matches its model snapshot 1`] = `
 {
   "components": [
@@ -319,6 +605,31 @@ exports[`WB-024: SketchUp import corpus, vff files > annotated matches its model
   "components": [
     "Block",
   ],
+  "dimensions": [
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        6,
+        0,
+        0,
+      ],
+      "offset": [
+        0,
+        3,
+        0,
+      ],
+      "on": [
+        "Tagged",
+        "Tagged",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+  ],
   "guides": [
     {
       "dir": [
@@ -381,6 +692,23 @@ exports[`WB-024: SketchUp import corpus, vff files > annotated matches its model
       ],
     },
   ],
+  "notes": [
+    {
+      "offset": [
+        15,
+        15,
+        15,
+      ],
+      "on": "Tagged",
+      "point": [
+        0,
+        0,
+        6,
+      ],
+      "tag": undefined,
+      "text": "Check fit",
+    },
+  ],
   "scenes": [
     {
       "hiddenTags": [],
@@ -414,9 +742,7 @@ exports[`WB-024: SketchUp import corpus, vff files > annotated matches its model
     },
   ],
   "skipped": [
-    "dimensions",
     "section planes",
-    "text",
   ],
   "tags": [
     "Hardware",
@@ -443,6 +769,192 @@ exports[`WB-024: SketchUp import corpus, vff files > cutouts matches its model s
   "scenes": [],
   "skipped": [],
   "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > labels matches its model snapshot 1`] = `
+{
+  "components": [
+    "Shelf",
+  ],
+  "dimensions": [
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        30,
+        0,
+        0,
+      ],
+      "offset": [
+        0,
+        -4,
+        0,
+      ],
+      "on": [
+        "Lower",
+        "Lower",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        100,
+        0,
+        20,
+      ],
+      "b": [
+        100,
+        -30,
+        20,
+      ],
+      "offset": [
+        -4,
+        0,
+        0,
+      ],
+      "on": [
+        "Upper, turned",
+        "Upper, turned",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        0,
+        0,
+        0,
+      ],
+      "b": [
+        6,
+        8,
+        0,
+      ],
+      "offset": [
+        -2.4,
+        1.8,
+        0,
+      ],
+      "on": [
+        "Lower",
+        "free",
+      ],
+      "tag": undefined,
+      "text": undefined,
+    },
+    {
+      "a": [
+        0,
+        50,
+        0,
+      ],
+      "b": [
+        12,
+        50,
+        0,
+      ],
+      "offset": [
+        0,
+        0,
+        3,
+      ],
+      "on": [
+        "free",
+        "free",
+      ],
+      "tag": "Sizes",
+      "text": "about <>",
+    },
+  ],
+  "guides": [],
+  "model": [
+    {
+      "bounds": "0 -30 0 to 110 10 21",
+      "colors": [],
+      "faces": 0,
+      "name": "labels",
+      "parts": [
+        {
+          "bounds": "0 0 0 to 30 10 1",
+          "colors": [
+            "none",
+          ],
+          "component": "Shelf",
+          "faces": 6,
+          "name": "Lower",
+        },
+        {
+          "bounds": "100 -30 20 to 110 0 21",
+          "colors": [
+            "none",
+          ],
+          "component": "Shelf",
+          "faces": 6,
+          "name": "Upper, turned",
+        },
+      ],
+    },
+  ],
+  "notes": [
+    {
+      "offset": [
+        2,
+        -3,
+        4,
+      ],
+      "on": "Lower",
+      "point": [
+        0,
+        0,
+        1,
+      ],
+      "tag": undefined,
+      "text": "Glue here",
+    },
+    {
+      "offset": [
+        -3,
+        -2,
+        4,
+      ],
+      "on": "Upper, turned",
+      "point": [
+        100,
+        0,
+        21,
+      ],
+      "tag": undefined,
+      "text": "Glue here",
+    },
+    {
+      "offset": [
+        0,
+        5,
+        5,
+      ],
+      "on": undefined,
+      "point": [
+        0,
+        50,
+        0,
+      ],
+      "tag": "Sizes",
+      "text": "Two
+lines",
+    },
+  ],
+  "scenes": [],
+  "skipped": [
+    "hidden dimensions",
+  ],
+  "tags": [
+    "Sizes",
+  ],
 }
 `;
 
@@ -551,6 +1063,66 @@ exports[`WB-024: SketchUp import corpus, vff files > paint matches its model sna
           "component": "Block",
           "faces": 2,
           "name": "Painted",
+        },
+      ],
+    },
+  ],
+  "scenes": [],
+  "skipped": [],
+  "tags": [],
+}
+`;
+
+exports[`WB-024: SketchUp import corpus, vff files > textures matches its model snapshot 1`] = `
+{
+  "components": [
+    "Block",
+  ],
+  "guides": [],
+  "materials": [
+    {
+      "color": "#7f7f3f",
+      "name": "Checks",
+      "opacity": undefined,
+      "size": [
+        8,
+        4,
+      ],
+    },
+    {
+      "color": "#6496c8",
+      "name": "Glass",
+      "opacity": 0.4,
+      "size": undefined,
+    },
+  ],
+  "model": [
+    {
+      "bounds": "0 0 0 to 46 20 10",
+      "colors": [
+        "#6496c8",
+        "#7f7f3f",
+      ],
+      "faces": 3,
+      "name": "textures",
+      "parts": [
+        {
+          "bounds": "30 0 0 to 36 6 0",
+          "colors": [
+            "#7f7f3f",
+          ],
+          "component": "Block",
+          "faces": 1,
+          "name": "Papered",
+        },
+        {
+          "bounds": "40 0 0 to 46 6 0",
+          "colors": [
+            "#6496c8",
+          ],
+          "component": "Block",
+          "faces": 1,
+          "name": "Glazed",
         },
       ],
     },

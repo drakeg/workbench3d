@@ -1,3 +1,4 @@
+import { paintFace } from '../core/mesh';
 import * as THREE from 'three';
 import type { App } from '../app/app';
 import { Group } from '../core/document';
@@ -298,13 +299,13 @@ export class PaintTool implements Tool {
         const ids = sel.faces.has(p.id as number) ? [...sel.faces] : [p.id as number];
         for (const id of ids) {
           const f = ctx.mesh.faces.get(id);
-          if (f) f.color = color;
+          if (f) paintFace(f, color);
         }
       } else if (p.kind === 'group') {
         const ids = sel.groups.has(p.id as number) ? [...sel.groups] : [p.id as number];
         for (const id of ids) {
           const g = ctx.children.find((c) => c.id === id);
-          if (g) for (const d of g.walk()) for (const f of d.mesh.faces.values()) f.color = color;
+          if (g) for (const d of g.walk()) for (const f of d.mesh.faces.values()) paintFace(f, color);
         }
       }
     });
