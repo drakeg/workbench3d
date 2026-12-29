@@ -219,7 +219,7 @@ describe('DXF and SVG files', () => {
     const d = readDXF(exportProfileDXF(collectProfiles({ groups: [doc.root] }), { unit: 'in', notes: true }));
     const [a, b] = d.ents.filter((e) => e.layer === 'CUT_OUTER');
     expect(Math.min(...b.xs) - Math.max(...a.xs)).toBeCloseTo(1, 6);
-    expect(d.ents.find((e) => e.type === 'TEXT')!.text).toBe('A B \\U+00E9');
+    expect(d.ents.find((e) => e.type === 'TEXT')!.text).toBe('P1 A B \\U+00E9');
     const handles = d.pairs.filter(([c]) => c === 5).map(([, v]) => v);
     expect(new Set(handles).size).toBe(handles.length);
   });

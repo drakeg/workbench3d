@@ -30,6 +30,11 @@ export interface BoxOptions {
   name?: string;
   color?: string;
   attributes?: Record<string, unknown>;
+  /**
+   * Name of the component this part is a copy of. Parts made with the same name and the same size
+   * become copies of one component: edit one and the others follow, and the cut list counts them together.
+   */
+  component?: string;
   /** Defaults to the group being edited. */
   parent?: Group;
 }
@@ -47,6 +52,11 @@ export interface ExtrusionOptions {
   name?: string;
   color?: string;
   attributes?: Record<string, unknown>;
+  /**
+   * Name of the component this part is a copy of. Parts made with the same name and the same size
+   * become copies of one component: edit one and the others follow, and the cut list counts them together.
+   */
+  component?: string;
   parent?: Group;
 }
 
@@ -95,13 +105,14 @@ const v3 = (p: THREE.Vector3 | [number, number] | [number, number, number]) =>
 
 export function createAPI(app: App, addOnId = 'core'): WorkbenchAPI {
   const units = () => app.doc.units;
-  const placeGroup = (g: Group, parent: Group | undefined, origin?: THREE.Vector3 | [number, number, number], axis: 'x' | 'y' | 'z' = 'z') => {
+  const placeGroup = (g: Group, parent: Group | undefined, origin?: THREE.Vector3 | [number, number, number], axis: 'x' | 'y' | 'z' = 'z', component?: string) => {
     const o = origin instanceof THREE.Vector3 ? origin : new THREE.Vector3(...(origin ?? [0, 0, 0]));
     const rot = new THREE.Matrix4();
     if (axis === 'x') rot.makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0));
     if (axis === 'y') rot.makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0));
     g.matrix.copy(new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(rot));
     (parent ?? app.context).add(g);
+    if (component) app.doc.shareComponent(g, component);
     return g;
   };
 
@@ -132,7 +143,7 @@ export function createAPI(app: App, addOnId = 'core'): WorkbenchAPI {
       if (o.color) f.color = o.color;
       g.mesh.pushPull(f.id, -h);
       if (o.attributes) g.attributes = { ...o.attributes };
-      return placeGroup(g, o.parent, o.origin);
+      return placeGroup(g, o.parent, o.origin, 'z', o.component);
     },
     createExtrusion(o) {
       const g = app.doc.newGroup(o.name ?? 'Extrusion');
@@ -149,7 +160,7 @@ export function createAPI(app: App, addOnId = 'core'): WorkbenchAPI {
       g.mesh.pushPull(f.id, sign * o.length);
       if (o.color) for (const face of g.mesh.faces.values()) face.color = o.color;
       if (o.attributes) g.attributes = { ...o.attributes };
-      return placeGroup(g, o.parent, o.origin, o.axis);
+      return placeGroup(g, o.parent, o.origin, o.axis, o.component);
     },
     ui: {
       form: (title, fields, submitLabel) => form(title, fields, units(), submitLabel),

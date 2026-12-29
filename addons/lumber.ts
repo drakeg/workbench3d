@@ -82,7 +82,7 @@ const lumber: AddOn = {
             ],
           },
           { name: 'species', label: 'Material', type: 'select', value: 'Pine', options: Object.keys(SPECIES).map((s) => ({ value: s, label: s })) },
-          { name: 'qty', label: 'Quantity', type: 'number', value: 1, help: 'Copies are spaced out along green.' },
+          { name: 'qty', label: 'Quantity', type: 'number', value: 1, help: 'Copies are spaced out along green and edit together (right-click → Make Unique to change one).' },
         ],
         'Insert',
       );
@@ -119,13 +119,16 @@ const lumber: AddOn = {
             return { width: L, depth: w, height: t };
         }
       })();
+      const name = `${label} × ${api.units.format(L)}`;
       const ids: number[] = [];
       api.transact('Insert Lumber', () => {
         for (let i = 0; i < qty; i++) {
           const g = api.createBox({
             ...size,
             origin: [ox, oy + i * (size.depth + 2), oz],
-            name: `${label} × ${api.units.format(L)}`,
+            name,
+            // several boards at once are copies of one part: shape one and the rest follow
+            ...(qty > 1 ? { component: name } : {}),
             color: SPECIES[species],
             attributes: { material: species, stock: label },
           });

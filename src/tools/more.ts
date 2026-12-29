@@ -876,11 +876,12 @@ export class DimensionTool implements Tool {
 
   pointerDown(e: ToolEvent, app: App): void {
     if (this.a && this.b) {
-      const d: Dimension = {
-        id: app.doc.nextItemId++, a: v3(this.a), b: v3(this.b), offset: v3(this.offset),
+      const d: Omit<Dimension, 'id'> = {
+        a: v3(this.a), b: v3(this.b), offset: v3(this.offset),
         ...(this.refA ? { refA: this.refA } : {}), ...(this.refB ? { refB: this.refB } : {}),
       };
-      app.doc.transact('Dimension', () => app.doc.dimensions.push(d));
+      // the id is taken inside the step, so Undo gives it back too
+      app.doc.transact('Dimension', () => app.doc.dimensions.push({ id: app.doc.nextItemId++, ...d }));
       this.a = this.b = null;
       app.vp.clearOverlay();
       return;

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-cli/
 *.log
 .DS_Store
 /src-tauri/target/
@@ -19,3 +20,8 @@ mac/Resources/
 
 # Smoke-test output (scripts/smoke.mjs writes it to the screenshot dir, default repo root)
 cutting-plan.pdf
+cabinet-plan.pdf
+shop-section.pdf
+*-sheets.pdf
+sheets.pdf
+assembly.pdf

@@ -604,11 +604,18 @@ export class UI {
       const g2 = n(app.doc.guides);
       const d2 = n(app.doc.dimensions);
       const s2 = n(app.doc.sections);
-      const bits = [g2 && `${g2} guide${g2 > 1 ? 's' : ''}`, d2 && `${d2} dimension${d2 > 1 ? 's' : ''}`, s2 && `${s2} section plane${s2 > 1 ? 's' : ''}`].filter(Boolean);
+      const n2 = n(app.doc.notes);
+      const bits = [g2 && `${g2} guide${g2 > 1 ? 's' : ''}`, d2 && `${d2} dimension${d2 > 1 ? 's' : ''}`, s2 && `${s2} section plane${s2 > 1 ? 's' : ''}`, n2 && `${n2} note${n2 > 1 ? 's' : ''}`].filter(Boolean);
       this.info.append(h('p', {}, [bits.join(', ')]));
       const del = h('button', { type: 'button' }, ['Delete']);
       del.onclick = () => app.runCommand('edit.delete');
       const actions = h('div', { class: 'actions' }, [del]);
+      const label = ids.size === 1 ? [...app.doc.notes, ...app.doc.dimensions.filter((x) => x.text)].find((x) => ids.has(x.id)) : undefined;
+      if (label) {
+        const edit = h('button', { type: 'button' }, ['Edit text…']);
+        edit.onclick = () => app.runCommand('edit.labelText');
+        actions.append(edit);
+      }
       if (s2) {
         const act = h('button', { type: 'button' }, ['Toggle cut']);
         act.onclick = () => app.runCommand('view.sectionCut');

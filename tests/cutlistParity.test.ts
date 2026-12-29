@@ -150,11 +150,16 @@ describe('WB-022 L-shaped parts', () => {
 
 describe('WB-023 saved cutting settings', () => {
   it('survives a round trip and replaces only damaged values', () => {
-    const good = { kerf: 3 / 32, margin: 0.5, respectGrain: false, stock: { 'Plywood|48': { kind: 'sheet' as const, width: 60, length: 120 } } };
+    const good = { kerf: 3 / 32, margin: 0.5, respectGrain: false, stock: { 'Plywood|48': { kind: 'sheet' as const, width: 60, length: 120 } },
+      useOffcuts: false, minOffcut: { width: 4, length: 18 }, glue: { enabled: true, jointing: 0.125, oversize: 1, minStrip: 2 }, bandWaste: 15, bandRoll: 50 };
     expect(readNestingSettings(JSON.parse(JSON.stringify(good)))).toEqual(good);
     expect(readNestingSettings({ ...good, kerf: -1, margin: null, stock: { ...good.stock, bad: { kind: 'sheet', width: 0, length: 9 }, worse: 4 } }))
       .toEqual({ ...good, kerf: 0.125, margin: 0 });
-    expect(readNestingSettings('junk')).toEqual({ kerf: 0.125, margin: 0, respectGrain: true, stock: {} });
+    expect(readNestingSettings('junk')).toEqual({
+      kerf: 0.125, margin: 0, respectGrain: true, stock: {},
+      useOffcuts: true, minOffcut: { width: 3, length: 12 }, glue: { enabled: false, jointing: 1 / 16, oversize: 0.5, minStrip: 1.5 }, bandWaste: 10, bandRoll: 25,
+    });
+    expect(readNestingSettings({ bandWaste: -5, bandRoll: 0, glue: { jointing: 'x', enabled: 1 }, minOffcut: 7 })).toEqual(readNestingSettings(null));
   });
 
   it('reports every part as unplaced when the trim leaves no stock, instead of failing', () => {

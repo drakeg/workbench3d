@@ -100,7 +100,8 @@ export function estimateStockCost(stocks: readonly PricedStock[]): CostEstimate 
       }
     }
     if (totalCents !== null && !Number.isSafeInteger(totalCents)) throw new Error('Stock cost overflow');
-    if (totalCents === null) missingQuotes++;
+    // nothing to buy (offcuts cover it) needs no price
+    if (totalCents === null) missingQuotes += stock.count || stock.unplaced ? 1 : 0;
     else cents += totalCents;
     if (!Number.isSafeInteger(cents)) throw new Error('Cost estimate overflow');
     unplacedParts += stock.unplaced;

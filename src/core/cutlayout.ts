@@ -49,11 +49,25 @@ export interface StockPiece {
   placements: Placement[];
   /** Area of parts (without their notches) / area of the stock, 0..1. */
   used: number;
+  /** What is left after the cuts, saw kerf already taken off. */
+  leftovers: { width: number; length: number }[];
+}
+
+/** A piece already in the shop. It is taken as clean on every edge: no trim. */
+export interface OffcutStock extends StockSize {
+  id: string;
+}
+
+export interface OffcutPiece extends StockPiece {
+  offcut: OffcutStock;
 }
 
 export interface LayoutResult {
   stock: StockSize;
+  /** New stock to buy. */
   pieces: StockPiece[];
+  /** Offcuts that get cut, only those that hold a part. */
+  offcutPieces: OffcutPiece[];
   /** Parts too big for the stock, even turned. */
   tooBig: { name: string; width: number; length: number; reason: string }[];
 }
@@ -62,6 +76,8 @@ export interface LayoutOptions {
   kerf: number;
   /** Kept clear along every edge of the stock. */
   margin: number;
+  /** Pieces to fill before opening new stock. */
+  offcuts?: readonly OffcutStock[];
 }
 
 interface Free {
@@ -151,51 +167,57 @@ export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutO
   }
   const usableW = stock.width - 2 * margin;
   const usableL = stock.length - 2 * margin;
-  const result: LayoutResult = { stock, pieces: [], tooBig: [] };
+  const result: LayoutResult = { stock, pieces: [], offcutPieces: [], tooBig: [] };
 
   // One entry per copy, biggest first (big parts are the hard ones to fit later).
   const queue: LayoutPart[] = [];
   for (const p of parts) for (let i = 0; i < p.qty; i++) queue.push(p);
   queue.sort((a, b) => b.width * b.length - a.width * a.length || Math.max(b.width, b.length) - Math.max(a.width, a.length));
 
-  const sheets: { free: Free[]; piece: StockPiece }[] = [];
+  type Open = { free: Free[]; piece: StockPiece; offcut?: OffcutStock };
+  const blank = (free: Free, offcut?: OffcutStock): Open => ({ free: [free], piece: { placements: [], used: 0, leftovers: [] }, offcut });
+  const offcuts: Open[] = (opts.offcuts ?? []).map((o) => {
+    positiveFinite(o.width, 'Offcut width');
+    positiveFinite(o.length, 'Offcut length');
+    return blank({ x: 0, y: 0, w: o.width, l: o.length }, o);
+  });
+  const sheets: Open[] = [];
   const fits = (w: number, l: number, f: Free) => w <= f.w + EPS && l <= f.l + EPS;
 
   for (const p of queue) {
     const orients: [number, number, boolean][] = [[p.width, p.length, false]];
     if (p.canRotate && Math.abs(p.width - p.length) > EPS) orients.push([p.length, p.width, true]);
-    if (!orients.some(([w, l]) => w <= usableW + EPS && l <= usableL + EPS)) {
-      result.tooBig.push({ name: p.name, width: p.width, length: p.length, reason: explainUnplacedPart(p, stock, opts) });
-      continue;
-    }
 
     // Best fit: the free rectangle that leaves the smallest short-side gap, on any open piece.
-    let best: { s: number; fi: number; w: number; l: number; rot: boolean; score: number; long: number } | null = null;
-    sheets.forEach((sh, s) => {
-      sh.free.forEach((f, fi) => {
+    type Best = { sh: Open; fi: number; w: number; l: number; rot: boolean; score: number; long: number };
+    const bestIn = (open: Open[]): Best | null => {
+      let best: Best | null = null;
+      for (const sh of open) sh.free.forEach((f, fi) => {
         for (const [w, l, rot] of orients) {
           if (!fits(w, l, f)) continue;
           const short = Math.min(f.w - w, f.l - l);
           const long = Math.max(f.w - w, f.l - l);
           if (!best || short < best.score - EPS || (Math.abs(short - best.score) <= EPS && long < best.long)) {
-            best = { s, fi, w, l, rot, score: short, long };
+            best = { sh, fi, w, l, rot, score: short, long };
           }
         }
       });
-    });
+      return best;
+    };
+    let best = bestIn(offcuts) ?? bestIn(sheets);
     if (!best) {
-      sheets.push({ free: [{ x: margin, y: margin, w: usableW, l: usableL }], piece: { placements: [], used: 0 } });
-      const s = sheets.length - 1;
-      const f = sheets[s].free[0];
-      for (const [w, l, rot] of orients) {
-        if (fits(w, l, f)) {
-          best = { s, fi: 0, w, l, rot, score: 0, long: 0 };
-          break;
-        }
+      const fresh: Free = { x: margin, y: margin, w: usableW, l: usableL };
+      const way = orients.find(([w, l]) => fits(w, l, fresh));
+      if (!way) {
+        result.tooBig.push({ name: p.name, width: p.width, length: p.length, reason: explainUnplacedPart(p, stock, opts) });
+        continue;
       }
+      const sh = blank(fresh);
+      sheets.push(sh);
+      best = { sh, fi: 0, w: way[0], l: way[1], rot: way[2], score: 0, long: 0 };
     }
-    const b = best!;
-    const sh = sheets[b.s];
+    const b = best;
+    const sh = b.sh;
     const f = sh.free[b.fi];
     const placed: Placement = { name: p.name, x: f.x, y: f.y, width: b.w, length: b.l, rotated: b.rot };
     if (p.notch) {
@@ -221,11 +243,13 @@ export function layoutParts(parts: LayoutPart[], stock: StockSize, opts: LayoutO
     for (const r of spare) if (r.w > EPS && r.l > EPS) sh.free.push(r);
   }
 
-  const area = stock.width * stock.length;
-  result.pieces = sheets.map((s) => {
-    s.piece.used = s.piece.placements.reduce((a, p) => a + placedArea(p), 0) / area;
+  const finish = (s: Open, size: StockSize): StockPiece => {
+    s.piece.used = s.piece.placements.reduce((a, p) => a + placedArea(p), 0) / (size.width * size.length);
+    s.piece.leftovers = s.free.map((f) => ({ width: f.w, length: f.l }));
     return s.piece;
-  });
+  };
+  result.pieces = sheets.map((s) => finish(s, stock));
+  result.offcutPieces = offcuts.filter((s) => s.piece.placements.length).map((s) => ({ ...finish(s, s.offcut!), offcut: s.offcut! }));
   return result;
 }
 

@@ -1,5 +1,6 @@
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import { Mesh, MeshJSON, edgeKey } from './mesh';
+import { ImageJSON, MaterialDef, adoptMaterials, checkImages, checkMaterials, usedMaterials } from './materials';
 import { UnitSettings, defaultUnits } from './units';
 import { guardSupportedProjectFields } from './fileCompatibility';
 
@@ -31,6 +32,10 @@ export interface DocumentJSON {
   sections?: SectionPlane[];
   components?: ComponentDef[];
   nextItemId?: number;
+  /** Pictures, see-through paints and notes. Left out when there are none, so older versions can still open the file. */
+  materials?: MaterialDef[];
+  images?: ImageJSON[];
+  notes?: Note[];
 }
 
 export type V3 = [number, number, number];
@@ -74,6 +79,24 @@ export interface Dimension {
   refA?: DimensionRef;
   refB?: DimensionRef;
   detached?: boolean;
+  /** Shown instead of the measured length; `<>` in it stands for the measurement. */
+  text?: string;
+  tag?: string;
+}
+/** Text pinned to a point in the model, drawn at point + offset with a line back to the point. */
+export interface Note {
+  id: number;
+  text: string;
+  point: V3;
+  offset?: V3;
+  /** What the note points at; it then moves with that geometry, like a dimension end. */
+  ref?: DimensionRef;
+  tag?: string;
+  detached?: boolean;
+}
+/** What a dimension says, given its measured length already formatted. */
+export function dimensionText(d: Dimension, measured: string): string {
+  return d.text ? d.text.split('<>').join(measured) : measured;
 }
 export interface Tag {
   name: string;
@@ -203,6 +226,10 @@ export class WorkbenchDocument {
   scenes: Scene[] = [];
   sections: SectionPlane[] = [];
   components: ComponentDef[] = [];
+  materials: MaterialDef[] = [];
+  /** Picture data by id. Not part of undo snapshots: ids name the content, so old steps still find theirs. */
+  images = new Map<string, string>();
+  notes: Note[] = [];
   /** Shared id counter for guides, dimensions, sections and components. */
   nextItemId = 1;
   private undoStack: { label: string; state: string }[] = [];
@@ -272,11 +299,19 @@ export class WorkbenchDocument {
       if (lost) d.detached = true;
       else delete d.detached;
     }
+    for (const n of this.notes) {
+      if (!n.ref) continue;
+      const p = this.resolveRef(n.ref);
+      if (p) {
+        n.point = p;
+        delete n.detached;
+      } else n.detached = true;
+    }
   }
 
   /** Run fn as one undoable step. Throwing inside fn rolls the change back. */
   transact<T>(label: string, fn: () => T): T {
-    const before = this.serialize();
+    const before = this.snapshot();
     try {
       const result = fn();
       this.refreshDimensions();
@@ -294,7 +329,7 @@ export class WorkbenchDocument {
 
   /** Begin a live change (e.g. while dragging); call the returned commit or cancel. */
   begin(label: string): { commit: () => void; cancel: () => void; snapshot: string } {
-    const snapshot = this.serialize();
+    const snapshot = this.snapshot();
     return {
       snapshot,
       commit: () => {
@@ -332,7 +367,7 @@ export class WorkbenchDocument {
   undo(): void {
     const step = this.undoStack.pop();
     if (!step) return;
-    this.redoStack.push({ label: step.label, state: this.serialize() });
+    this.redoStack.push({ label: step.label, state: this.snapshot() });
     this.restore(step.state);
     this.markChanged(); // it no longer matches the saved file
     this.emit();
@@ -341,7 +376,7 @@ export class WorkbenchDocument {
   redo(): void {
     const step = this.redoStack.pop();
     if (!step) return;
-    this.undoStack.push({ label: step.label, state: this.serialize() });
+    this.undoStack.push({ label: step.label, state: this.snapshot() });
     this.restore(step.state);
     this.markChanged();
     this.emit();
@@ -361,7 +396,30 @@ export class WorkbenchDocument {
       sections: structuredClone(this.sections),
       components: structuredClone(this.components),
       nextItemId: this.nextItemId,
+      ...this.extrasJSON(),
     };
+  }
+
+  private extrasJSON(): Pick<DocumentJSON, 'materials' | 'images' | 'notes'> {
+    const materials = this.materials.length ? usedMaterials(this.root, this.materials) : [];
+    const ids = new Set(materials.map((m) => m.texture?.image));
+    const images = [...this.images].filter(([id]) => ids.has(id)).map(([id, data]) => ({ id, data }));
+    return {
+      ...(materials.length ? { materials: structuredClone(materials) } : {}),
+      ...(images.length ? { images } : {}),
+      ...(this.notes.length ? { notes: structuredClone(this.notes) } : {}),
+    };
+  }
+
+  /** The model for an undo step: everything but the picture data, which can be megabytes. */
+  private snapshot(): string {
+    const { images: _, ...rest } = this.toJSON();
+    return JSON.stringify(rest);
+  }
+
+  /** Bring materials from another model (a paste, an import); returns their ids here. */
+  adoptMaterials(defs: MaterialDef[], images: ImageJSON[]): Map<number, number> {
+    return adoptMaterials(this, defs, images);
   }
 
   serialize(): string {
@@ -406,6 +464,12 @@ export class WorkbenchDocument {
         ![nextGuides, nextDimensions, nextTags, nextScenes, nextSections, nextComponents].every(Array.isArray)) {
       throw new Error('Invalid Workbench3D project: malformed document metadata');
     }
+    const nextMaterials = checkMaterials(j.materials);
+    const nextImages = checkImages(j.images);
+    const nextNotes = checkNotes(j.notes);
+    this.materials = nextMaterials;
+    for (const { id, data } of nextImages) this.images.set(id, data);
+    this.notes = nextNotes;
     this.root = nextRoot;
     this.units = nextUnits;
     this.nextGroupId = j.nextGroupId;
@@ -420,7 +484,14 @@ export class WorkbenchDocument {
 
   /** Load a file, clearing history. */
   load(text: string): void {
-    this.restore(text);
+    const old = this.images;
+    this.images = new Map();
+    try {
+      this.restore(text);
+    } catch (e) {
+      this.images = old;
+      throw e;
+    }
     this.undoStack = [];
     this.redoStack = [];
     this.dirty = false;
@@ -436,6 +507,9 @@ export class WorkbenchDocument {
     this.scenes = [];
     this.sections = [];
     this.components = [];
+    this.materials = [];
+    this.images = new Map();
+    this.notes = [];
     this.nextItemId = 1;
     this.undoStack = [];
     this.redoStack = [];
@@ -504,7 +578,9 @@ export class WorkbenchDocument {
       keep = new Matrix4().makeTranslation(pos.x, pos.y, pos.z);
       linear = keep.clone().invert().multiply(g.matrix);
     }
+    const low = g.mesh.bounds().min;
     g.mesh.applyMatrix(g.mesh.verts.keys(), linear);
+    bakeDrilling(g, linear, low);
     if (linear.determinant() < 0) for (const f of g.mesh.faces.values()) g.mesh.reverseFace(f);
     for (const c of g.children) {
       c.matrix.premultiply(linear);
@@ -537,6 +613,31 @@ export class WorkbenchDocument {
     const def: ComponentDef = { id: this.nextItemId++, name: g.name };
     this.components.push(def);
     g.componentId = def.id;
+    return def;
+  }
+
+  /**
+   * Make `g` a copy of the component called `name`: the one whose contents are the same as `g`'s if
+   * there is one, else a new one. For parts built by code (add-ons, generators), so repeated parts
+   * edit together and count on one cut-list line. Call it after `g` is in the model, in a transaction.
+   */
+  shareComponent(g: Group, name = g.name): ComponentDef {
+    const above = new Set(this.ancestors(g).map((a) => a.componentId));
+    const mesh = JSON.stringify(g.mesh.toJSON());
+    const tried = new Set<number>();
+    for (const other of this.root.walk()) {
+      const id = other.componentId;
+      // all copies of a component are the same, so one of each is enough to look at
+      if (id == null || other === g || tried.has(id)) continue;
+      tried.add(id);
+      const def = this.component(id);
+      if (def?.name !== name || above.has(id) || other.children.length || g.children.length) continue;
+      if (JSON.stringify(other.mesh.toJSON()) !== mesh) continue;
+      g.componentId = id;
+      return def;
+    }
+    const def = this.groupToComponent(g);
+    def.name = name;
     return def;
   }
 
@@ -638,6 +739,7 @@ export class WorkbenchDocument {
   deleteTag(name: string): void {
     this.tags = this.tags.filter((t) => t.name !== name);
     for (const g of this.root.walk()) if (g.tag === name) g.tag = '';
+    for (const x of [...this.dimensions, ...this.notes]) if (x.tag === name) delete x.tag;
     for (const s of this.scenes) s.hiddenTags = s.hiddenTags.filter((t) => t !== name);
   }
 
@@ -651,6 +753,37 @@ export class WorkbenchDocument {
   bounds(): Box3 {
     return this.root.worldBounds();
   }
+}
+
+/** Notes from a file; a malformed attachment is dropped, a note without text or a place is refused. */
+function checkNotes(raw: unknown): Note[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error('Invalid Workbench3D project: malformed notes');
+  return structuredClone(raw as Note[]).map((n) => {
+    if (!n || !isId(n.id) || typeof n.text !== 'string' || !isV3(n.point) || (n.offset !== undefined && !isV3(n.offset))) {
+      throw new Error('Invalid Workbench3D project: malformed note');
+    }
+    if (n.ref !== undefined && !validDimensionRef(n.ref)) delete n.ref;
+    return n;
+  });
+}
+
+/** Carry hole positions (joinery.ts) through a mirror or turn that was baked into a part's shape. */
+function bakeDrilling(g: Group, linear: Matrix4, low: Vector3): void {
+  const m = g.attributes.machining as { ops?: unknown } | undefined;
+  if (!m || typeof m !== 'object' || !Array.isArray(m.ops) || !m.ops.some((o) => o?.pos)) return;
+  const now = g.mesh.bounds().min;
+  const origin = new Vector3().applyMatrix4(linear);
+  const turn = (v: V3) => new Vector3(...v).applyMatrix4(linear).sub(origin);
+  const ops = m.ops.map((o) => {
+    if (!isV3(o?.pos?.at) || !isV3(o.pos.dir)) return o;
+    return { ...o, pos: {
+      at: new Vector3(...(o.pos.at as V3)).add(low).applyMatrix4(linear).sub(now).toArray(),
+      dir: turn(o.pos.dir).normalize().toArray(),
+      ...(isV3(o.pos.step) ? { step: turn(o.pos.step).toArray() } : {}),
+    } };
+  });
+  g.attributes = { ...g.attributes, machining: { ...m, ops } };
 }
 
 function matricesClose(a: Matrix4, b: Matrix4): boolean {

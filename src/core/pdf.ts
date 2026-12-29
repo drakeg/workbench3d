@@ -15,7 +15,7 @@ const color = (c: RGB) => c.map((v) => num(Math.max(0, Math.min(1, v)))).join(' 
 
 /** Text for a PDF string in WinAnsi: ASCII as is, a few typographic characters mapped, the rest dropped. */
 function pdfText(s: string): string {
-  const map: Record<string, string> = { '×': 'x', '″': '"', '′': "'", '–': '-', '—': '-', '½': '1/2', '¼': '1/4', '¾': '3/4', '°': ' deg', '²': '2', '…': '...', '·': '-' };
+  const map: Record<string, string> = { '×': 'x', '″': '"', '′': "'", '–': '-', '—': '-', '½': '1/2', '¼': '1/4', '¾': '3/4', '°': ' deg', '²': '2', '…': '...', '·': '-', '’': "'", '‘': "'", '“': '"', '”': '"' };
   let out = '';
   for (const ch of s) {
     const c = map[ch] ?? ch;
@@ -81,6 +81,18 @@ export class PdfDoc {
     points.forEach(([x, y], i) => o.push(`${num(x)} ${num(this.y(y))} ${i ? 'l' : 'm'}`));
     o.push(opts.fill && opts.stroke ? 'b' : opts.fill ? 'h f' : 's');
     o.push('Q');
+    return this;
+  }
+
+  /** A filled region; loops inside loops are holes. */
+  area(loops: readonly (readonly [number, number][])[], fill: RGB): this {
+    const o = this.p.ops;
+    o.push('q', `${color(fill)} rg`);
+    for (const l of loops) {
+      l.forEach(([x, y], i) => o.push(`${num(x)} ${num(this.y(y))} ${i ? 'l' : 'm'}`));
+      o.push('h');
+    }
+    o.push('f*', 'Q');
     return this;
   }
 

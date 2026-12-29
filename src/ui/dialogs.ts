@@ -1,4 +1,4 @@
-import { UnitSettings, formatLength, parseLength } from '../core/units';
+import { UnitSettings, formatEditableLength, parseLength } from '../core/units';
 
 export interface FormField {
   name: string;
@@ -78,7 +78,7 @@ export function form(title: string, fields: FormField[], units: UnitSettings, su
         input = el('input', { id });
         input.type = field.type === 'checkbox' ? 'checkbox' : field.type === 'color' ? 'color' : field.type === 'number' ? 'number' : 'text';
         if (field.type === 'checkbox') input.checked = !!field.value;
-        else if (field.type === 'length' && typeof field.value === 'number') input.value = formatLength(field.value, units).replace(/^~ /, '');
+        else if (field.type === 'length' && typeof field.value === 'number') input.value = formatEditableLength(field.value, units);
         else if (field.value !== undefined) input.value = String(field.value);
         if (field.type === 'length') input.placeholder = units.system === 'metric' ? 'e.g. 19mm' : 'e.g. 1 1/2"';
       }

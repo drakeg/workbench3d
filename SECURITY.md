@@ -15,6 +15,8 @@ Before the first stable release, security fixes target the current `main` branch
 ## Security requirements
 
 - Treat imported SketchUp, STL and `.wb3d` files as untrusted; reject malformed/oversized input and preserve user files on failure.
+- Pictures in a `.wb3d` file must be embedded bitmap data. Links, SVG and other types are refused, so opening a model never fetches anything.
+- The command line and MCP server ([docs/CLI.md](docs/CLI.md)) must stay opt-in, confined to one folder without following symbolic links, read-only by default, and unable to replace a file that changed or already exists. It is a guard against mistakes, not a sandbox against other programs running as the same user.
 - Add-ons are user-provided executable JavaScript. Load only trusted add-ons; do not present them as sandboxed.
 - Never commit secrets or credentials. GitHub Actions running untrusted PR code should use minimal permissions and no deployment credentials.
 - The Docker Compose setup is an **optional, unauthenticated browser-app test environment**; its default bind makes it reachable on the local network. Do not expose port 8087 directly to the internet; restrict access using host firewall and trusted networks.

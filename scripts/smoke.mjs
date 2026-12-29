@@ -706,6 +706,198 @@ check('imports a SketchUp file as one group with its components and tags',
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/skp-import.png` });
 
+// WB-035: pictures, glass, notes and dimensions from a SketchUp file, and what was left out
+await reset();
+{
+  const { create } = await import('openskp');
+  const { png } = await import('../tests/helpers/png.ts');
+  const b = create();
+  const checks = b.addTextureMaterial('Checks', png(2, 2, [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]]), 'checks.png', 8, 8);
+  const glass = b.addMaterial('Glass', [100, 150, 200, 255], 0.4);
+  b.addFace([[0, 0, 0], [16, 0, 0], [16, 16, 0], [0, 16, 0]], { material: checks });
+  b.addFace([[20, 0, 0], [30, 0, 0], [30, 10, 0], [20, 10, 0]], { material: glass });
+  b.addDimension([0, 0, 0], [16, 0, 0], -4, { text: 'about <>' });
+  b.addText('Glue <b>here</b>', [16, 16, 0], [4, 4, 0]);
+  b.addSectionPlane([3, 3, 3], [0, 0, 1]);
+  const load = () => page.evaluate((b64) => {
+    void window.workbench.importFile('rich.skp', Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
+  }, Buffer.from(b.toBytes()).toString('base64'));
+  const leftOut = page.locator('.modal:has-text("Some things were left out")');
+  await load();
+  await leftOut.waitFor();
+  check('the import says what it left out', (await leftOut.locator('.import-skipped li').allTextContents()).join() === 'section planes');
+  await leftOut.locator('button', { hasText: 'Undo Import' }).click();
+  check('Undo Import takes everything back', await page.evaluate(() => { const d = window.workbench.doc; return !d.root.children.length && !d.notes.length && !d.dimensions.length && !d.toJSON().images; }));
+  await load();
+  await leftOut.waitFor();
+  await leftOut.locator('button', { hasText: 'Keep' }).click();
+  await page.evaluate(() => { const a = window.workbench; a.clearSelection(); a.vp.setStandardView('top', a.modelBounds()); });
+  await page.waitForTimeout(400);
+  const seen = await page.evaluate(async () => {
+    const a = window.workbench;
+    const img = new Image();
+    img.src = a.vp.screenshot();
+    await img.decode();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.width, img.height];
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const V = a.vp.target.constructor;
+    const at = (x, y) => { const p = a.vp.project(new V(x, y, 0)); const k = img.width / a.vp.width; return [...g.getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data].slice(0, 3); };
+    return { blue: at(2, 2), yellow: at(6, 2), red: at(2, 6), green: at(6, 6), again: at(10, 10), labels: [...document.querySelectorAll('.dim-label')].map((e) => e.textContent) };
+  });
+  const is = ([r, g, b], R, G, B) => [[r, R], [g, G], [b, B]].every(([v, on]) => (on ? v > 120 : v < 90));
+  check('a picture is the right way up and repeats at its size', is(seen.blue, 0, 0, 1) && is(seen.yellow, 1, 1, 0) && is(seen.red, 1, 0, 0) && is(seen.green, 0, 1, 0) && is(seen.again, 0, 0, 1), seen);
+  check('dimension words and notes are shown as plain text', seen.labels.length === 2 && seen.labels.some((t) => /^about 1' ?-?4"$/.test(t)) && seen.labels.includes('Glue <b>here</b>'), seen.labels);
+  await page.screenshot({ path: `${out}/skp-fidelity.png` });
+  const reopened = await page.evaluate(() => { const d = window.workbench.doc; const t = d.serialize(); d.load(t); return d.serialize() === t && d.images.size === 1; });
+  check('pictures and notes survive save and reopen', reopened);
+  await page.waitForTimeout(200); // labels are placed when the next frame is drawn
+  const note = await page.locator('.note-label').boundingBox();
+  await page.keyboard.press('Space');
+  await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);
+  await page.locator('.actions button', { hasText: 'Edit text…' }).click();
+  await page.locator('.modal input').fill('Clamp here');
+  await page.locator('.modal-footer button.primary').click();
+  await page.waitForFunction(() => window.workbench.doc.notes[0]?.text === 'Clamp here');
+  await page.keyboard.press('Delete');
+  check('a note can be edited and deleted', await page.evaluate(() => window.workbench.doc.notes.length === 0));
+}
+
+// WB-025: a file changed by something else is not silently replaced by Save
+await page.evaluate(() => {
+  window.realOpen = window.showOpenFilePicker;
+  const w = (window.disk = { text: '', writes: 0 });
+  const d = window.workbench.doc;
+  d.dirty = false;
+  w.text = d.serialize();
+  const handle = { name: 'shared.wb3d', getFile: async () => new File([w.text], 'shared.wb3d'), createWritable: async () => { let t = ''; return { write: async (x) => { t = x; }, close: async () => { w.text = t; w.writes++; } }; } };
+  window.showOpenFilePicker = async () => [handle];
+  window.workbench.runCommand('file.open');
+});
+await page.waitForFunction(() => window.workbench.fileName === 'shared.wb3d');
+{
+  // the app runs one command once when asked twice within 150 ms
+  const pause = () => page.waitForTimeout(200);
+  const edit = async () => { await pause(); await page.evaluate(() => { const d = window.workbench.doc; d.transact('Edit', () => d.root.add(d.newGroup('Mine'))); window.workbench.runCommand('file.save'); }); };
+  const changed = page.locator('.modal:has-text("The file has changed")');
+  await edit();
+  await page.waitForFunction(() => window.disk.writes === 1);
+  await edit();
+  await page.waitForFunction(() => window.disk.writes === 2);
+  check('saving again after our own save asks nothing', (await changed.count()) === 0);
+  await page.evaluate(() => { window.disk.text = 'from elsewhere'; });
+  await edit();
+  await changed.waitFor();
+  await changed.locator('button', { hasText: 'Cancel' }).click();
+  check('Save stops when the file was changed elsewhere', await page.evaluate(() => window.disk.text === 'from elsewhere' && window.workbench.doc.dirty));
+  await pause();
+  await page.evaluate(() => window.workbench.runCommand('file.save'));
+  await changed.waitFor();
+  await changed.locator('button', { hasText: 'Replace' }).click();
+  await page.waitForFunction(() => window.disk.writes === 3);
+  check('Replace saves our version', await page.evaluate(() => JSON.parse(window.disk.text).format === 'workbench3d' && !window.workbench.doc.dirty));
+  await page.evaluate(() => { window.showOpenFilePicker = window.realOpen; });
+}
+
+// WB-026/027/028: a cabinet with dados, mortised doors and drilling, through the real dialogs.
+await reset();
+await page.evaluate(() => { window.workbench.runCommand('cabinet.build'); });
+await page.waitForSelector('.cabinet-builder');
+const cb = (name) => page.locator(`.cabinet-builder [name=${name}]`);
+await cb('joinery').selectOption('dado');
+await cb('backJoint').selectOption('groove');
+await cb('backThickness').fill('1/2');
+await cb('hardware').check();
+await cb('doorStyle').selectOption('shaker');
+await cb('doorJoint').selectOption('mortise');
+await cb('bottomRailWidth').fill('3');
+check('cabinet builder shows the exact fit clearance', /^(1\/64"|0\.0156\d*")$/.test(await cb('fitClearance').inputValue()), await cb('fitClearance').inputValue());
+check('cabinet builder previews hardware and checks', /Concealed hinge/.test(await page.locator('.cb-summary').innerText()) && /Measure yours/.test(await page.locator('.cb-summary').innerText()));
+await page.screenshot({ path: `${out}/cabinet-joinery-dialog.png` });
+await page.click('.modal-footer button.primary');
+await page.waitForFunction(() => window.workbench.doc.root.children[0]?.children.length > 6);
+const joined = await page.evaluate(() => {
+  const cab = window.workbench.doc.root.children[0];
+  const find = (n) => cab.children.find((g) => g.name === n);
+  return { recipe: cab.attributes.cabinet, sideFaces: find('Left side').mesh.faces.size, ops: find('Left side').attributes.machining.ops.length, door: find('Door').children.map((g) => g.name) };
+});
+check('dados are cut into the sides and the recipe is kept', joined.recipe.joinery === 'dado' && joined.recipe.backThickness === 0.5 && joined.sideFaces > 6 && joined.ops >= 6 && joined.door.includes('Hinge stile'), joined);
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Hide door', () => { d.root.children[0].children.find((g) => g.name === 'Door').hidden = true; }); });
+await page.waitForTimeout(150);
+await page.screenshot({ path: `${out}/cabinet-dados.png` });
+await page.evaluate(() => window.workbench.doc.undo());
+await page.evaluate(() => { window.workbench.runCommand('cutlist.show'); });
+await page.click('.cutlist-view [data-tab=joinery]');
+const joineryText = await page.locator('.cutlist-view [data-panel=joinery]').innerText();
+check('cut list has a Joinery tab with dados, mortises, drilling and hardware',
+  ['Rabbet', 'Groove', 'Mortise', 'Tenon', 'Drill 35 mm', 'from bottom edge', 'Shelf pin', 'Check before cutting'].every((t) => joineryText.includes(t)), joineryText.slice(0, 300));
+await page.screenshot({ path: `${out}/cutlist-joinery.png` });
+
+// The offcut rack: add a piece, see it used, record the cut, undo it, and find it again on reopening.
+await page.click('.cutlist-view [data-tab=layout]');
+await page.click('.cut-rack-box summary');
+const plySheets = () => page.locator('.cut-group').filter({ hasText: 'Plywood 1/2"' }).locator('.cut-sheet').count();
+const rackRows = () => page.locator('.cut-rack tbody tr').allInnerTexts();
+await page.fill('[name=rackMaterial]', 'plywood');
+await page.fill('[name=rackT]', '1/2');
+await page.fill('[name=rackW]', '24');
+await page.fill('[name=rackL]', '50');
+await page.click('[data-action=rack-add]');
+const savings = await page.locator('.cut-savings').innerText();
+check('an offcut takes the back and saves a sheet', /1 part from 1 offcut, 1 sheet fewer to buy/.test(savings) && await plySheets() === 1, savings);
+check('edge banding shows the allowance and rolls', /ft of edges, buy .* ft with 10% extra \(\d+ rolls? of 25 ft\)/.test(savings), savings);
+await page.locator('.cut-rack-box').scrollIntoViewIfNeeded();
+await page.screenshot({ path: `${out}/cutlist-offcuts.png` });
+await page.click('[data-action=rack-record]');
+const recorded = await rackRows();
+check('recording the cut takes the offcut away and keeps leftovers', recorded.length > 0 && !recorded.some((r) => /4' 2"|50"/.test(r) && /24"|2' 0"/.test(r)) && await plySheets() === 1, recorded);
+await page.click('[data-action=rack-record]');
+check('a recorded cut can be undone', (await rackRows()).length === 1, await rackRows());
+const [shopCsvFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Download CSV")')]);
+const shopCsvText = await (await import('node:fs')).promises.readFile(await shopCsvFile.path(), 'utf8');
+check('the CSV lists operations, hardware and savings', /,mortise,/.test(shopCsvText) && shopCsvText.includes('Hardware,Qty') && shopCsvText.includes('Offcut savings'));
+await page.waitForTimeout(200);
+if (!await page.locator('.cutlist-view').count()) await page.evaluate(() => { window.workbench.runCommand('cutlist.show'); });
+await page.waitForSelector('.cutlist-view');
+const [planFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
+await (await import('node:fs')).promises.copyFile(await planFile.path(), `${out}/cabinet-plan.pdf`);
+const planText = (await (await import('node:fs')).promises.readFile(`${out}/cabinet-plan.pdf`)).toString('latin1');
+check('the PDF has a joinery page and the offcut diagram', planText.includes('Joinery and drilling') && planText.includes('offcut 1 of 1'));
+await page.keyboard.press('Escape');
+check('the rack is saved between sessions', await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('workbench.cutlist.offcuts') && JSON.parse(localStorage[k]).offcuts.length === 1)));
+await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/workbench\.(cutlist\.offcuts|cabinet-builder\.last)$/.test(k)) localStorage.removeItem(k); });
+
+// Add Joint on two hand-made parts
+await reset();
+const jointIds = await page.evaluate(() => {
+  const app = window.workbench;
+  const V = app.vp.target.constructor;
+  const board = (name, at, [w, d, h]) => {
+    const g = app.doc.newGroup(name);
+    const f = g.mesh.addPolygon([new V(0, 0, 0), new V(w, 0, 0), new V(w, d, 0), new V(0, d, 0)]);
+    g.mesh.pushPull(f.id, -h);
+    g.matrix.makeTranslation(...at);
+    app.doc.root.add(g);
+    return g.id;
+  };
+  return app.doc.transact('Boards', () => [board('Stile', [0, 0, 0], [2.5, 0.75, 30]), board('Rail', [2.5, 0, 5], [15, 0.75, 3])]);
+});
+await page.evaluate((groups) => { window.workbench.setSelection({ groups }); window.workbench.runCommand('joinery.add'); }, jointIds);
+await page.locator('.modal select').selectOption('mortise');
+await page.click('.modal-footer button:text("Next")');
+await page.waitForSelector('.modal-footer button:text("Add Joint")');
+await page.click('.modal-footer button:text("Add Joint")');
+await page.waitForFunction((id) => window.workbench.doc.findGroup(id).attributes.machining, jointIds[0]);
+const joint = await page.evaluate((ids) => {
+  const [a, b] = ids.map((id) => window.workbench.doc.findGroup(id));
+  const s = b.worldBounds();
+  return { faces: a.mesh.faces.size, rail: +(s.max.x - s.min.x).toFixed(4), undo: window.workbench.doc.undoLabel(), kinds: [a, b].map((g) => g.attributes.machining.ops[0].kind) };
+}, jointIds);
+check('Add Joint cuts a mortise and tenon as one undo step', joint.faces > 6 && joint.rail === 16 && joint.undo === 'Add Joint' && joint.kinds.join() === 'mortise,tenon', joint);
+await page.evaluate(() => window.workbench.doc.undo());
+check('undo removes the joint from both parts', await page.evaluate((ids) => ids.every((id) => { const g = window.workbench.doc.findGroup(id); return g.mesh.faces.size === 6 && !g.attributes.machining; }), jointIds));
+
 // SMB demo: users can generate an editable cabinet and inspect its cut-list layout.
 await reset();
 await page.evaluate(() => window.workbench.runCommand('cabinet-demo.insert'));
@@ -1293,6 +1485,98 @@ await (await import('node:fs')).promises.writeFile(`${out}/shop-section.pdf`, cu
 await page.evaluate(() => window.workbench.doc.undo());
 const wholePdf = await shopViews();
 check('printed shop views show the active section, and lose it on undo', cutPdf.includes('(Section cut at Z = 10", +Z side removed') && !wholePdf.includes('Section cut'));
+
+// Sprint 10: sheets, section styles, assembly steps and drilling
+const plansOf = () => page.evaluate(() => structuredClone(window.workbench.doc.root.attributes.plans ?? null));
+await page.evaluate(() => {
+  const d = window.workbench.doc;
+  d.dirty = false;
+  d.clear();
+  const V = window.workbench.vp.target.constructor;
+  const box = (name, at, size) => {
+    const g = d.newGroup(name);
+    g.mesh.pushPull(g.mesh.addPolygon([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]].map(([x, y]) => new V(x, y, 0))).id, -size[2]);
+    g.matrix.makeTranslation(...at);
+    d.root.add(g);
+    return g;
+  };
+  d.transact('Setup', () => {
+    const side = box('Left side', [0, 0, 0], [0.75, 12, 30]);
+    side.attributes.machining = { size: [0.75, 12, 30], ops: [{ kind: 'drill', face: 'right face', width: 5 / 25.4, depth: 0.5, length: 0, from: 'front edge', offset: 2, from2: 'bottom edge', offset2: 4, count: 3, spacing: 5, note: 'shelf pins', pos: { at: [0.75, 2, 4], dir: [-1, 0, 0], step: [0, 0, 5] } }] };
+    box('Right side', [23.25, 0, 0], [0.75, 12, 30]);
+    box('Shelf', [0.75, 0, 15], [22.5, 12, 0.75]);
+    d.sections.push({ id: d.nextItemId++, point: [12, 6, 15], normal: [0, -1, 0], active: false });
+  });
+});
+await page.evaluate(() => { window.workbench.runCommand('file.sheets'); });
+await page.waitForSelector('.plan-paper svg');
+await page.selectOption('.plan-editor select[name=addView]', { index: 8 });
+await page.waitForFunction(() => document.querySelectorAll('.plan-paper g#HATCH path').length > 0);
+let plans = await plansOf();
+check('a section view is added to the sheet, hatched, and saved in the model', plans.sheets[0].views.length === 5 && plans.sheets[0].views[4].dir === 'section');
+await page.selectOption('.plan-editor select[name=fill]', 'part');
+await page.selectOption('.plan-editor select[name=hidden]', 'dash');
+const chosenBox = await page.locator('.plan-chosen').boundingBox();
+const paperBox = await page.locator('.plan-paper svg').boundingBox();
+await page.mouse.move(chosenBox.x + chosenBox.width / 2, chosenBox.y + chosenBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(chosenBox.x + chosenBox.width / 2 + paperBox.width / 11, chosenBox.y + chosenBox.height / 2 + 1, { steps: 4 });
+await page.mouse.up();
+const moved = (await plansOf()).sheets[0].views[4].at[0] - plans.sheets[0].views[4].at[0];
+check('dragging a view moves it true to the paper', Math.abs(moved - 1) < 0.05, { moved });
+await page.click('.plan-editor button:text-is("Undo")');
+check('undo in the sheet window puts the view back', (await plansOf()).sheets[0].views[4].at[0] === plans.sheets[0].views[4].at[0]);
+await page.click('.plan-editor button:text-is("Redo")');
+await page.screenshot({ path: `${out}/sheets.png` });
+const sheetFile = async (label) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(`.modal-footer button:text("${label}")`)]); await page.waitForSelector('.plan-paper svg'); return { name: d.suggestedFilename(), text: (await read(d)).toString('latin1') }; };
+const sheetPdf = await sheetFile('Export PDF');
+const sheetSvg = await sheetFile('Export SVG');
+const sheetDxf = await sheetFile('Export DXF');
+await (await import('node:fs')).promises.writeFile(`${out}/sheets.pdf`, sheetPdf.text, 'latin1');
+check('sheets export at paper size as PDF, SVG and DXF',
+  sheetPdf.text.includes('/MediaBox [0 0 792 612]') && sheetPdf.text.includes('not a certified fabrication drawing') && sheetSvg.text.includes('width="11in" height="8.5in"') && sheetDxf.text.includes('HATCH') && sheetDxf.name.endsWith('.dxf'),
+  { pdf: sheetPdf.name, svg: sheetSvg.name, dxf: sheetDxf.name });
+await page.keyboard.press('Escape');
+const revisited = await page.evaluate(() => { const d = window.workbench.doc; const t = d.serialize(); d.load(t); return d.root.attributes.plans.sheets[0].views.length; });
+check('sheets are still there after saving and opening', revisited === 5);
+
+await page.waitForTimeout(200);
+await page.evaluate(() => { window.workbench.runCommand('file.assembly'); });
+await page.waitForSelector('.plan-step');
+const steps = await page.$$eval('.plan-step', (e) => e.map((s) => s.querySelector('input').value));
+await page.fill('.plan-step textarea', 'Glue and clamp');
+await page.locator('.plan-step textarea').first().blur();
+await page.screenshot({ path: `${out}/assembly.png` });
+const [stepsFile] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button:text("Export PDF")')]);
+const stepsPdf = (await read(stepsFile)).toString('latin1');
+await (await import('node:fs')).promises.writeFile(`${out}/assembly.pdf`, stepsPdf, 'latin1');
+check('assembly steps name every part by its ID and print the notes', steps.length === 3 && stepsPdf.includes('(Glue and clamp)') && /\(P\d+ Left side\)/.test(stepsPdf) && stepsPdf.includes('Drill 5 mm'), { steps });
+await page.waitForSelector('.plan-step');
+await page.keyboard.press('Escape');
+await page.evaluate(() => { const d = window.workbench.doc; d.transact('Move', () => d.root.children[2].matrix.elements[14]++); });
+await page.waitForTimeout(200);
+await page.evaluate(() => { window.workbench.runCommand('file.assembly'); });
+await page.waitForSelector('.plan-stale');
+check('a moved part marks its step as out of date', (await page.$$('.plan-bad')).length === 1);
+await page.click('.plan-stale button');
+await page.waitForFunction(() => !document.querySelector('.plan-stale'));
+await page.keyboard.press('Escape');
+
+const drillFile = async (format) => {
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { window.workbench.runCommand('file.exportProfiles'); });
+  await page.waitForSelector('.modal form');
+  await page.locator('.modal form select').nth(0).selectOption(format);
+  await page.locator('.modal form select').nth(1).selectOption('mm');
+  await page.locator('.modal form .row.checkbox', { hasText: 'drilling' }).locator('input').check();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.click('.modal-footer button.primary')]);
+  return (await read(d)).toString('latin1');
+};
+const drillDxf = await drillFile('dxf');
+const drillCsv = await drillFile('csv');
+check('drilling exports as circles on a layer with diameter and depth, and as a table with part IDs',
+  drillDxf.split('\r\nCIRCLE\r\n').length === 4 && drillDxf.includes('DRILL_D5MM_Z12_7MM') && /P\d+,"Left side",[\d.]+,101\.6,5,12\.7,DRILL_D5MM_Z12_7MM,"shelf pins"/.test(drillCsv) && drillCsv.includes('Units,millimetres'));
+await page.evaluate(() => { const d = window.workbench.doc; d.dirty = false; });
 
 // WB-017: undo after a save is unsaved work; a failed save stops; discarded work stays gone; unreadable work is kept
 await page.evaluate(() => { const d = window.workbench.doc; d.dirty = false; d.undo(); });

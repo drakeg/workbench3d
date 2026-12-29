@@ -6,12 +6,16 @@ import { App, isMac } from './app';
 import { isDesktopApp, isWindows } from './os';
 import { copySelection, hasClip, paste } from './clipboard';
 import { settings } from './settings';
-import { FileTarget, openBinaryFile, openFile, saveFile, store } from './platform';
+import { FileTarget, changedOnDisk, openBinaryFile, openFile, saveFile, store } from './platform';
 import { importSkpModel, parseSkpFile } from '../core/importSkp';
+import { contentId } from '../core/materials';
 import { importSTL } from '../core/importStl';
 import { dialog, form } from '../ui/dialogs';
 import { shortcutsEditor } from '../ui/shortcutsEditor';
+import { assemblyDialog, sheetsDialog } from '../ui/planEditors';
 import { collectProfiles } from '../core/profile';
+import { exportFabricationCSV } from '../core/fabrication';
+import { modelRevision } from '../core/sheetDrawing';
 import { exportProfileDXF, exportProfileSVG, layoutProfiles, ProfileFileOptions } from '../core/exportProfile';
 import { formatLength, MM_PER_INCH } from '../core/units';
 import { connected } from '../tools/select';
@@ -48,6 +52,15 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
   };
 
   const save = async (as: boolean): Promise<boolean> => {
+    if (!as && target && (await changedOnDisk(target))) {
+      const choice = await dialog(
+        'The file has changed',
+        `<p>Something else changed “${esc(target.name)}” after you opened or last saved it. Replacing it loses that change.</p>`,
+        ['Cancel', 'Replace', 'Save a Copy…'],
+      );
+      if (choice === 'Save a Copy…') as = true;
+      else if (choice !== 'Replace') return false;
+    }
     const revision = app.doc.revision;
     const t = await saveFile(`${baseName()}.wb3d`, JSON.stringify(app.doc.toJSON(), null, 1), MODEL_FILTER, as ? null : target);
     if (!t) return false;
@@ -135,7 +148,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
     },
     { id: 'file.save', label: 'Save', menu: 'File', shortcut: 'Mod+S', run: async () => { await saveOrExplain(false); } },
     // Mac apps duplicate a document rather than "Save As"
-    { id: 'file.saveAs', label: isMac ? 'Duplicate…' : 'Save As…', menu: 'File', shortcut: 'Mod+Shift+S', run: async () => { await save(true); } },
+    { id: 'file.saveAs', label: isMac ? 'Duplicate…' : 'Save As…', menu: 'File', shortcut: 'Mod+Shift+S', run: async () => { await saveOrExplain(true); } },
     {
       id: 'file.import',
       label: 'Import…',
@@ -215,18 +228,43 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       },
     },
     {
+      id: 'file.sheets',
+      label: 'Drawing Sheets…',
+      menu: 'File',
+      run: async () => {
+        try {
+          await sheetsDialog(app, baseName());
+        } catch (e) {
+          app.toast(`Couldn't open the sheets: ${(e as Error).message}`, 'error');
+        }
+      },
+    },
+    {
+      id: 'file.assembly',
+      label: 'Assembly Steps…',
+      menu: 'File',
+      run: async () => {
+        try {
+          await assemblyDialog(app, baseName());
+        } catch (e) {
+          app.toast(`Couldn't open the assembly steps: ${(e as Error).message}`, 'error');
+        }
+      },
+    },
+    {
       id: 'file.exportProfiles',
-      label: 'Export Cutting Profiles (DXF, SVG)…',
+      label: 'Export Cutting Profiles (DXF, SVG, CSV)…',
       menu: 'File',
       run: async () => {
         try {
           const faces = [...app.selection.faces];
           const groups = app.selectedGroups();
           const picked = faces.length > 0 || groups.length > 0;
-          const set = collectProfiles(
+          const collect = (drilling: boolean) => collectProfiles(
             { faces: faces.length ? { group: app.context, ids: faces } : undefined, groups: picked ? groups : [app.doc.root] },
-            { isTagVisible: (tag) => app.doc.isTagVisible(tag), partName: (g) => app.doc.partName(g) },
+            { isTagVisible: (tag) => app.doc.isTagVisible(tag), partName: (g) => app.doc.partName(g), drilling, verify: true },
           );
+          let set = collect(false);
           const n = set.items.length;
           const v = await form(
             `Export ${n === 1 ? 'Cutting Profile' : `${n} Cutting Profiles`}`,
@@ -239,6 +277,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
                 options: [
                   { value: 'dxf', label: 'DXF (CNC and CAD)' },
                   { value: 'svg', label: 'SVG (laser and drawing apps)' },
+                  { value: 'csv', label: 'CSV (part sizes and drilling)' },
                 ],
                 help: picked ? 'Exports what you selected: faces as they are, parts by their largest flat side.' : 'Nothing is selected, so every visible part is exported by its largest flat side.',
               },
@@ -262,16 +301,20 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
                   { value: 'lines', label: 'Short straight lines' },
                 ],
               },
-              { name: 'notes', label: 'Add part names and sizes', type: 'checkbox', value: false, help: 'On their own NOTES layer.' },
+              { name: 'drilling', label: 'Add drilling and centre lines', type: 'checkbox', value: false, help: 'Exports the drilled side of each part, with hole diameter and depth in the layer names.' },
+              { name: 'notes', label: 'Add part IDs, names and sizes', type: 'checkbox', value: false, help: 'On their own NOTES layer.' },
             ],
             app.doc.units,
             'Export',
           );
           if (!v) return;
           const o: ProfileFileOptions = { unit: v.unit as 'mm' | 'in', arcs: v.arcs === 'arcs', notes: !!v.notes, units: app.doc.units };
-          const ext = v.format as 'dxf' | 'svg';
-          const saved = await saveFile(`${baseName()}-profiles.${ext}`, ext === 'dxf' ? exportProfileDXF(set, o) : exportProfileSVG(set, o), [
-            { name: ext === 'dxf' ? 'DXF drawing' : 'SVG drawing', extensions: [ext] },
+          const ext = v.format as 'dxf' | 'svg' | 'csv';
+          if (v.drilling || ext === 'csv') set = collect(true);
+          const text = ext === 'dxf' ? exportProfileDXF(set, o) : ext === 'svg' ? exportProfileSVG(set, o)
+            : exportFabricationCSV(set, { unit: o.unit, project: baseName(), date: new Date().toISOString().slice(0, 10), revision: modelRevision(app.doc) });
+          const saved = await saveFile(`${baseName()}-profiles.${ext}`, text, [
+            { name: ext === 'dxf' ? 'DXF drawing' : ext === 'svg' ? 'SVG drawing' : 'Part and drilling table', extensions: [ext] },
           ]);
           if (!saved) return;
           const size = layoutProfiles(set, o);
@@ -383,10 +426,34 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
           for (const g of groups) g.parent?.remove(g);
           app.doc.guides = app.doc.guides.filter((x) => !items.has(x.id));
           app.doc.dimensions = app.doc.dimensions.filter((x) => !items.has(x.id));
+          app.doc.notes = app.doc.notes.filter((x) => !items.has(x.id));
           app.doc.deleteSections(items);
           app.doc.purgeComponents();
         });
         app.clearSelection();
+      },
+    },
+    {
+      id: 'edit.labelText',
+      label: 'Edit Text…',
+      menu: 'Edit',
+      enabled: () => app.selectedItems.size === 1 && [...app.doc.notes, ...app.doc.dimensions.filter((d) => d.text)].some((x) => app.selectedItems.has(x.id)),
+      run: async () => {
+        const id = [...app.selectedItems][0];
+        const note = app.doc.notes.find((x) => x.id === id);
+        const now = note?.text ?? app.doc.dimensions.find((x) => x.id === id)?.text;
+        if (now === undefined) return;
+        const v = await form(note ? 'Note' : 'Dimension Text', [{ name: 'text', label: note ? 'Text' : 'Text (<> shows the measurement; blank goes back to it)', type: 'text', value: now }], app.doc.units, 'Apply');
+        if (!v) return;
+        const text = String(v.text).trim();
+        if (text === now || (note && !text)) return;
+        app.doc.transact('Edit Text', () => {
+          const n = app.doc.notes.find((x) => x.id === id);
+          const d = app.doc.dimensions.find((x) => x.id === id);
+          if (n) n.text = text;
+          else if (d && text) d.text = text;
+          else if (d) delete d.text;
+        });
       },
     },
     {
@@ -776,7 +843,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
   function openText(text: string, t: FileTarget) {
     app.doc.load(text);
     app.contextId = 0;
-    target = t.handle || t.path ? t : null;
+    target = t.handle || t.path ? { ...t, seen: contentId(text) } : null;
     setName(t.name);
     if (t.path) addRecent(t.name, t.path);
     // the model it replaced was saved or given up, so it must not come back at the next start
@@ -849,9 +916,19 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       const parts = [n(r.faces, 'face'), n(r.groups, 'group or component', 'groups and components')];
       if (r.tags) parts.push(n(r.tags, 'tag'));
       if (r.scenes) parts.push(n(r.scenes, 'scene'));
-      let msg = `Imported ${name}: ${parts.join(', ')}.`;
-      if (r.skipped.length) msg += ` Not imported yet: ${r.skipped.join(', ')}.`;
-      app.toast(msg);
+      if (r.textures) parts.push(n(r.textures, 'picture'));
+      if (r.notes) parts.push(n(r.notes, 'note'));
+      if (r.dimensions) parts.push(n(r.dimensions, 'dimension'));
+      const summary = `Imported ${name}: ${parts.join(', ')}.`;
+      if (!r.skipped.length) return app.toast(summary);
+      const imported = app.doc.revision;
+      const choice = await dialog(
+        'Some things were left out',
+        `<p>${esc(summary)}</p><p>These did not come across, or not exactly:</p><ul class="import-skipped">${r.skipped.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p>The SketchUp file itself was not changed.</p>`,
+        ['Undo Import', 'Keep'],
+      );
+      // only while the import is still the last change
+      if (choice === 'Undo Import' && app.doc.revision === imported) app.doc.undo();
     } catch (e) {
       app.toast(`Couldn't import ${name}: ${(e as Error).message ?? e}`, 'error');
     }

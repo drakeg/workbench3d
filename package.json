@@ -10,12 +10,15 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p cli",
     "tauri": "tauri",
-    "smoke": "node scripts/smoke.mjs && node scripts/smoke-platform.mjs",
+    "smoke": "npm run build:cli && node scripts/smoke-cli.mjs && node scripts/smoke.mjs && node scripts/smoke-platform.mjs && node scripts/smoke-tools.mjs",
+    "smoke:update": "node scripts/smoke-tools.mjs --update",
+    "bench": "node scripts/bench.mjs",
     "version": "node scripts/sync-version.mjs",
     "release:patch": "npm version patch --no-git-tag-version",
-    "release:minor": "npm version minor --no-git-tag-version"
+    "release:minor": "npm version minor --no-git-tag-version",
+    "build:cli": "vite build --config cli/vite.config.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",
@@ -26,6 +29,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4",
+    "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "playwright-core": "^1.65.0",
     "typescript": "^7.0.2",

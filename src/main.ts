@@ -16,6 +16,7 @@ import { dialog } from './ui/dialogs';
 import lumber from '../addons/lumber';
 import steel from '../addons/steel';
 import cutlist from '../addons/cutlist';
+import joinery from '../addons/joinery';
 import cabinetDemo from '../addons/cabinetDemo';
 import rvPlanner from '../addons/rvPlanner';
 import roomPlanner from '../addons/roomPlanner';
@@ -91,7 +92,7 @@ async function boot() {
   registerCommands(app, addOns);
 
   const ui = new UI(app, root, stage);
-  for (const a of [lumber, steel, cutlist, cabinetDemo, cabinetBuilder, rvPlanner, roomPlanner]) await addOns.activate(a, true);
+  for (const a of [lumber, steel, cutlist, cabinetDemo, cabinetBuilder, joinery, rvPlanner, roomPlanner]) await addOns.activate(a, true);
   await addOns.restore();
 
   // the viewport follows light/dark too

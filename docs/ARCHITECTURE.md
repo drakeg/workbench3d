@@ -11,6 +11,7 @@ src/
                    loose lines. addPolygon / addLine / pushPull / splitEdge / erase…
     followMe.ts    Follow Me: ordering a path of edges and sweeping a face along it into a closed solid.
     document.ts    Group tree (each group = mesh + transform), undo/redo, serialization.
+    materials.ts   Pictures and see-through paint that faces refer to.
     export.ts      STL and OBJ export.
   app/
     app.ts         Ties everything together: tools, commands, selection, editing context,
@@ -32,7 +33,9 @@ src/
   tools/           One class per tool, all implementing the Tool interface in tool.ts.
   plugins/api.ts   The add-on API and the add-on manager.
   ui/              Menus, toolbar, side panels, status bar, dialogs/forms.
-addons/            Built-in add-ons (Lumber, Steel, Cut List); they only use the public API.
+cli/               Command line and MCP server for Node (docs/CLI.md): files.ts guards the folder, operations.ts
+                   changes models, service.ts and mcp.ts expose them. Uses only core/.
+addons/            Built-in add-ons (Lumber, Steel, Cabinet Builder, Joinery, Cut List); they only use the public API.
 src-tauri/         Desktop shell (Rust): window state, files opened from Finder/Explorer, quit handling.
 icons-src/         Icon sources: macOS (rounded square on Apple's grid), Windows (no plate), web/Linux.
 tests/             Vitest unit tests for core/.
@@ -55,6 +58,10 @@ Faces drawn on the ground point down, so pulling one up gives outward-facing wal
 **Undo is snapshots.** `doc.transact(label, fn)` serializes the document before `fn` runs. It's simple and robust. Live previews (`app.live()`) restore the starting snapshot on every mouse move and re-apply the operation from scratch, so tools never accumulate drift. Because restore creates new objects, tools hold **ids**, never `Group`/`Face` references, across moves.
 
 **Rendering is rebuilt from the document** on each change (`Viewport.rebuild`). That's fine for the model sizes we target today; incremental updates are on the roadmap.
+
+**Joinery is data plus geometry.** `core/joinery.ts` keeps each cut and hole in `attributes.machining`, measured from named edges, with the part's size at that moment so a later resize is flagged. `core/rectSolid.ts` cuts the shapes: it splits a part into boxes and rebuilds one closed mesh, so it works on square-faced parts only.
+
+**Plans are data in the root group.** `core/plans.ts` keeps sheets, section styles and assembly steps in the root group's `attributes.plans`, with a version of its own. Attributes are free-form, so older versions and the Mac app keep the plans without understanding them; a newer plans version is refused, never rewritten. `core/hiddenLine.ts` works out sections and hidden lines, `core/sheetDrawing.ts` and `core/assembly.ts` turn them into one list of lines, fills and text in paper inches, and `core/sheetExport.ts` writes that list as PDF, SVG or DXF. The preview is the SVG, so it can't differ from the print. A part ID is `P` and the group's id.
 
 ## Per-platform design
 
@@ -95,4 +102,6 @@ JSON:
 }
 ```
 
-If you change the format, bump `version` and add a migration in `WorkbenchDocument.restore`.
+Optional fields, written only when used so other files stay readable by older versions: `materials` (`{ id, name, color, opacity?, texture?: { image, width, height } }`), `images` (`{ id, data }`, base64 bitmap data only), `notes`, and on a face `material` and `uv` (picture position in inches, see `TextureMap` in `mesh.ts`). `fileCompatibility.ts` lists every known field; a version that doesn't know one refuses the file instead of losing data. Picture data is left out of undo steps.
+
+If you change the meaning of a field or remove one, bump `version` and add a migration in `WorkbenchDocument.restore`.

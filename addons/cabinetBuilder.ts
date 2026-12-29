@@ -1,18 +1,23 @@
 import type { AddOn, WorkbenchAPI } from '../src/plugins/api';
 import type { Group } from '../src/core/document';
+import { formatEditableLength } from '../src/core/units';
 import {
   CABINET_DEFAULTS,
   CABINET_TYPE_NAMES,
   CabinetRecipe,
   CabinetType,
   buildCabinetInto,
+  JOINERY,
+  cabinetHardware,
   cabinetName,
+  cabinetNotes,
   cabinetParts,
   insertCabinet,
   insertRun,
   parseWidths,
   SHAKER,
   recipeOf,
+  sharedChoices,
   validateCabinet,
 } from '../src/core/cabinetBuilder';
 
@@ -31,14 +36,24 @@ function selectedCabinet(api: WorkbenchAPI): Group | null {
  */
 async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boolean): Promise<{ recipe: CabinetRecipe; run: number[] | null; uppers: boolean } | null> {
   const f = api.units.format;
+  // fields show the exact number: a 1/64" clearance mustn't read as 0
+  const exact = (n: number) => formatEditableLength(n, api.units.settings());
   let r: CabinetRecipe = { ...start };
   let runText = '';
   let uppers = false;
   const form = document.createElement('form');
   form.className = 'cabinet-builder';
   form.addEventListener('submit', (e) => e.preventDefault());
+  /** What an empty field of the recipe means. */
+  const fallback = (name: keyof CabinetRecipe): number => {
+    if (name === 'doorThickness') return r.thickness;
+    if (name === 'bottomRailWidth') return r.railWidth ?? SHAKER.railWidth;
+    return ({ ...SHAKER, ...JOINERY } as unknown as Record<string, number>)[name];
+  };
+  const pick = (name: keyof CabinetRecipe, label: string, options: [string, string][], value: unknown) =>
+    `<label>${label} <select name="${name}">${options.map(([v, text]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
   const len = (name: keyof CabinetRecipe, label: string, hint = '') =>
-    `<label>${label} <input name="${name}" type="text" inputmode="decimal" size="8" value="${esc(f((r[name] as number | undefined) ?? (SHAKER as Record<string, number | string>)[name] as number))}" ${hint ? `title="${esc(hint)}"` : ''}></label>`;
+    `<label>${label} <input name="${name}" type="text" inputmode="decimal" size="8" value="${esc(exact((r[name] as number | undefined) ?? fallback(name)))}" ${hint ? `title="${esc(hint)}"` : ''}></label>`;
   const render = () => {
     form.innerHTML = `
       <div class="cb-type segmented" role="radiogroup" aria-label="Cabinet type">
@@ -52,6 +67,17 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
       <fieldset><legend>Material</legend>
         ${len('thickness', 'Sheet thickness', '3/4" plywood is often 23/32"')} ${len('backThickness', 'Back')}
         <label>Material <input name="material" type="text" size="10" value="${esc(r.material)}"></label>
+        <label>Back material <input name="backMaterial" type="text" size="10" value="${esc(r.backMaterial)}"></label>
+      </fieldset>
+      <fieldset><legend>Joinery</legend>
+        ${pick('joinery', 'Panels', [['butt', 'Butt joints'], ['dado', 'Dados and rabbets']], r.joinery ?? 'butt')}
+        ${pick('backJoint', 'Back', [['captured', 'Between the sides'], ['rabbet', 'In a rabbet'], ['groove', 'In a groove']], r.backJoint ?? 'captured')}
+        ${r.shelves ? pick('shelfMount', 'Shelves', [['adjustable', 'Adjustable, on pins'], ['fixed', 'Fixed']], r.shelfMount ?? 'adjustable') : ''}
+        ${r.joinery === 'dado' || (r.backJoint ?? 'captured') !== 'captured' ? `${len('dadoDepth', 'Depth')} ${len('fitClearance', 'Fit clearance', 'Added to the width of dados and grooves so the panels go in')}` : ''}
+        ${r.backJoint === 'groove' ? len('backInset', 'Groove from back edge') : ''}
+        <label class="check"><input name="hardware" type="checkbox" ${r.hardware ? 'checked' : ''}> Hinge and shelf-pin drilling</label>
+        ${r.hardware && r.doors ? len('hingeInset', 'Hinge from door end', 'Centre of the first hinge cup') : ''}
+        ${r.hardware && r.doors === 1 ? pick('hingeSide', 'Hinges on', [['left', 'Left'], ['right', 'Right']], r.hingeSide ?? 'left') : ''}
       </fieldset>
       <fieldset><legend>Inside and doors</legend>
         <label>Shelves <input name="shelves" type="number" min="0" max="12" step="1" value="${r.shelves}"></label>
@@ -64,9 +90,14 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
         r.doors
           ? `<fieldset><legend>Door style</legend>
         <label>Style <select name="doorStyle"><option value="slab" ${(r.doorStyle ?? 'slab') === 'slab' ? 'selected' : ''}>Slab</option><option value="shaker" ${r.doorStyle === 'shaker' ? 'selected' : ''}>Shaker (frame and panel)</option></select></label>
+        ${len('doorThickness', 'Thickness')}
         ${
           r.doorStyle === 'shaker'
-            ? `${len('stileWidth', 'Stiles')} ${len('railWidth', 'Rails')} ${len('panelThickness', 'Panel')} ${len('grooveDepth', 'Groove depth')}
+            ? `${len('stileWidth', 'Stiles')} ${len('railWidth', 'Rails')} ${len('bottomRailWidth', 'Bottom rail')}
+               <label>Middle rails <input name="midRails" type="number" min="0" max="3" step="1" value="${r.midRails ?? 0}"></label>
+               ${len('panelThickness', 'Panel')} ${len('panelClearance', 'Panel play', 'Total, so the panel can move with the seasons')} ${len('grooveDepth', 'Groove depth')}
+               <label>Panel material <input name="panelMaterial" type="text" size="9" value="${esc(r.panelMaterial ?? r.material)}"></label>
+               ${pick('doorJoint', 'Rail joint', [['stub', 'Stub tongues'], ['mortise', 'Mortise and tenon']], r.doorJoint ?? 'stub')} ${r.doorJoint === 'mortise' ? len('tenonLength', 'Tenon length') : ''}
                <label>Frame wood <input name="frameMaterial" type="text" size="9" value="${esc(r.frameMaterial ?? SHAKER.frameMaterial)}"></label>`
             : ''
         }
@@ -127,7 +158,9 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
     el.innerHTML = `<p class="muted">${head}</p>
       <table class="cutlist compact"><tbody>${[...counts.entries()]
         .map(([k, c]) => `<tr><td>${c.n}</td><td>${esc(k.split('|')[0])}</td><td>${esc(c.size)}</td><td class="muted">${esc(c.stock)}</td></tr>`)
-        .join('')}</tbody></table>`;
+        .join('')}</tbody></table>
+      ${widths ? '' : cabinetHardware(shown).map((h) => `<p>${h.qty} × ${esc(h.name)}</p>`).join('')}
+      ${cabinetNotes(shown).map((n) => `<p class="muted">${esc(n)}</p>`).join('')}`;
   };
   form.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-type]');
@@ -135,7 +168,7 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
     const type = b.dataset.type as CabinetType;
     if (type === r.type) return;
     // keep the material choices, take the new type's typical sizes
-    r = { ...CABINET_DEFAULTS[type], thickness: r.thickness, backThickness: r.backThickness, material: r.material, backMaterial: r.backMaterial };
+    r = { ...CABINET_DEFAULTS[type], ...sharedChoices(r) };
     render();
   });
   form.addEventListener('input', (e) => {
@@ -148,8 +181,29 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
       r = { ...r, doorStyle: t.value as 'slab' | 'shaker' };
       render();
       return;
-    } else if (name === 'frameMaterial') r = { ...r, frameMaterial: t.value.trim() || SHAKER.frameMaterial };
-    else if (name === 'material') r = { ...r, material: t.value.trim() || 'Plywood', backMaterial: t.value.trim() || 'Plywood' };
+    } else if (name === 'joinery' || name === 'backJoint' || name === 'shelfMount' || name === 'doorJoint' || name === 'hingeSide') {
+      r = { ...r, [name]: t.value } as CabinetRecipe;
+      render();
+      form.querySelector<HTMLElement>(`[name=${name}]`)?.focus();
+      return;
+    } else if (name === 'hardware') {
+      r = { ...r, hardware: (t as HTMLInputElement).checked };
+      render();
+      form.querySelector<HTMLElement>('[name=hardware]')?.focus();
+      return;
+    } else if (name === 'midRails') r = { ...r, midRails: Number(t.value) };
+    else if (name === 'backMaterial') r = { ...r, backMaterial: t.value.trim() || 'Plywood' };
+    else if (name === 'panelMaterial') r = { ...r, panelMaterial: t.value.trim() || undefined };
+    else if (name === 'frameMaterial') r = { ...r, frameMaterial: t.value.trim() || SHAKER.frameMaterial };
+    else if (name === 'material') {
+      // the back and door panels follow the carcass until they are given their own material
+      const material = t.value.trim() || 'Plywood';
+      const same = r.backMaterial === r.material;
+      r = { ...r, material, ...(same ? { backMaterial: material } : {}) };
+      const field = (n: string, v: string) => { const el = form.querySelector<HTMLInputElement>(`[name=${n}]`); if (el) el.value = v; };
+      field('backMaterial', r.backMaterial);
+      field('panelMaterial', r.panelMaterial ?? r.material);
+    }
     else if (name === 'shelves') r = { ...r, shelves: Number(t.value) };
     else if (name === 'doors') {
       r = { ...r, doors: Number(t.value) as 0 | 1 | 2 };
@@ -162,6 +216,11 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
       t.toggleAttribute('aria-invalid', v === null);
       if (v === null) return;
       r = { ...r, [name]: v };
+      // fields left alone keep following the one they copy
+      for (const n of ['doorThickness', 'bottomRailWidth'] as const) {
+        const el = form.querySelector<HTMLInputElement>(`[name=${n}]`);
+        if (el && r[n] === undefined) el.value = exact(fallback(n));
+      }
     }
     summary();
   });
@@ -183,7 +242,7 @@ async function askRecipe(api: WorkbenchAPI, start: CabinetRecipe, editing: boole
 const cabinetBuilder: AddOn = {
   id: 'workbench.cabinet-builder',
   name: 'Cabinet Builder',
-  version: '1.0.0',
+  version: '1.1.0',
   description: 'Build a base, wall or tall cabinet from its sizes: sides, top or stretchers, bottom, back, shelves, toe kick and doors, ready for the Cut List. Select a cabinet and choose Edit Cabinet to change it.',
   activate(api) {
     const last = (): CabinetRecipe => {
@@ -206,7 +265,7 @@ const cabinetBuilder: AddOn = {
       if (ans.run) {
         const widths = ans.run;
         const run = api.transact(`Build cabinet run`, () =>
-          insertRun(api.doc, r, widths, { wall: ans.uppers ? { ...CABINET_DEFAULTS.wall, thickness: r.thickness, backThickness: r.backThickness, material: r.material, backMaterial: r.backMaterial, doorStyle: r.doorStyle, frameMaterial: r.frameMaterial } : undefined, parent: api.context(), origin: at(r.type === 'wall' ? 54 : 0) }),
+          insertRun(api.doc, r, widths, { wall: ans.uppers ? { ...CABINET_DEFAULTS.wall, ...sharedChoices(r) } : undefined, parent: api.context(), origin: at(r.type === 'wall' ? 54 : 0) }),
         );
         api.setSelection({ groups: [run.id] });
         api.zoomExtents();

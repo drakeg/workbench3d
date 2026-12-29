@@ -6,12 +6,19 @@
 // becomes an instance of one Workbench3D component, faces keep their colours, tags
 // (layers), scenes and guide lines come across.
 //
-// Not yet: textures (faces get the material's average colour), soft/smooth edges (they
-// are drawn), text, dimensions, section planes, images.
-import type { Definition, Instance, SkpModel } from 'openskp';
+// Pictures, see-through paint, notes and linear dimensions come across too (WB-035). What the
+// file has and Workbench3D can't show the same way is listed in `skipped`, never dropped quietly:
+// section planes, placed images, screen text, soft edges, paint on the back of faces, and so on.
+import type { Definition, Dimension as SkpDimension, Face as SkpFace, Instance, Material, SkpModel, TextEntity } from 'openskp';
 import { Matrix4, Vector3 } from 'three';
-import { Group, Tag, WorkbenchDocument } from './document';
-import { Mesh, edgeKey } from './mesh';
+import { DimensionRef, Group, Tag, V3, WorkbenchDocument } from './document';
+import { addImage, addMaterial, pictureData } from './materials';
+import { FacePaint, Mesh, TextureMap, edgeKey, textureAxes } from './mesh';
+
+/** Annotations past this many are left out: each one is a label on screen. */
+const MAX_LABELS = 2000;
+/** Picture bytes kept from one file. */
+const MAX_PICTURES = 48 * 1024 * 1024;
 
 export interface SkpImportResult {
   /** The group that holds everything from the file. */
@@ -21,7 +28,11 @@ export interface SkpImportResult {
   components: number;
   tags: number;
   scenes: number;
-  /** Things the file had that did not come across, for a message to the user. */
+  /** Pictures used by textured materials. */
+  textures: number;
+  notes: number;
+  dimensions: number;
+  /** Things the file had that did not come across, or not exactly, for a message to the user. */
   skipped: string[];
 }
 
@@ -55,8 +66,77 @@ function loopArea(pts: Vector3[], n: Vector3): number {
   return s.dot(n) / 2;
 }
 
-/** Build the mesh of one definition, in its own coordinates. Faces without a material get `inherited`. */
-function definitionMesh(def: Definition, colorOf: (id: number | null) => string | undefined, inherited?: string): Mesh {
+/**
+ * Where a positioned picture lies, from SketchUp's 3x3 matrix (picture space to face plane), or
+ * null if it can't be read. `exact` is false for a picture stretched by four pins, which is fitted
+ * at three corners of the face instead.
+ */
+export function skpTexture(m: number[], n: Vector3, corners: Vector3[]): { uv: TextureMap; exact: boolean } | null {
+  if (m.length < 9) return null;
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return null;
+  const inv = [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d].map((v) => v / det);
+  const [x, y] = textureAxes(n);
+  // [px, py, 1] · inv, a row vector
+  const at = (px: number, py: number) => [0, 1, 2].map((k) => px * inv[k] + py * inv[3 + k] + inv[6 + k]);
+  const plane = (u: number[], v: number[]): TextureMap => {
+    const row = ([p, q, r]: number[]) => [x.x * p + y.x * q, x.y * p + y.y * q, x.z * p + y.z * q, r];
+    return [...row(u), ...row(v)] as TextureMap;
+  };
+  const w = inv[8];
+  if (Math.abs(inv[2]) < 1e-9 && Math.abs(inv[5]) < 1e-9) {
+    if (Math.abs(w) < 1e-12) return null;
+    return { uv: plane([inv[0] / w, inv[3] / w, inv[6] / w], [inv[1] / w, inv[4] / w, inv[7] / w]), exact: true };
+  }
+  const flat = corners.map((p) => [p.dot(x), p.dot(y)]);
+  const area = (p: number[], q: number[], r: number[]) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const far = (from: number[]) => flat.reduce((best, p) => (Math.hypot(p[0] - from[0], p[1] - from[1]) > Math.hypot(best[0] - from[0], best[1] - from[1]) ? p : best));
+  const p = flat[0];
+  const q = far(p);
+  const r = flat.reduce((best, s) => (Math.abs(area(p, q, s)) > Math.abs(area(p, q, best)) ? s : best));
+  const k = area(p, q, r);
+  const uvs = [p, q, r].map(([px, py]) => at(px, py)).map((t) => [t[0] / t[2], t[1] / t[2]]);
+  if (Math.abs(k) < 1e-9 || !uvs.flat().every(Number.isFinite)) return null;
+  const fit = (j: number) => {
+    const du = uvs[1][j] - uvs[0][j];
+    const dv = uvs[2][j] - uvs[0][j];
+    const gx = (du * (r[1] - p[1]) - dv * (q[1] - p[1])) / k;
+    const gy = (dv * (q[0] - p[0]) - du * (r[0] - p[0])) / k;
+    return [gx, gy, uvs[0][j] - gx * p[0] - gy * p[1]];
+  };
+  return { uv: plane(fit(0), fit(1)), exact: false };
+}
+
+/**
+ * The offset of a dimension line from what it measures, and the measured points. A dimension held
+ * to one direction measures only along it, so its far point is moved to keep the length SketchUp shows.
+ */
+export function skpDimension(d: SkpDimension): { a: Vector3; b: Vector3; offset: Vector3; moved: boolean } | null {
+  if (!d.a || !d.b) return null;
+  const a = new Vector3(...d.a);
+  const b = new Vector3(...d.b);
+  const along = b.clone().sub(a);
+  if (along.length() < 1e-6) return null;
+  let offset: Vector3;
+  if (d.offsetVector) offset = new Vector3(...d.offsetVector);
+  else {
+    // the two file families store the plane's normal and X axis the other way round
+    const dir = along.clone().normalize();
+    const axes = [d.normal, d.planeX].filter((v) => v !== null).map((v) => new Vector3(...v));
+    const normal = axes.sort((p, q) => Math.abs(p.dot(dir)) - Math.abs(q.dot(dir)))[0] ?? new Vector3(0, 0, 1);
+    offset = normal.clone().cross(dir).normalize().multiplyScalar(d.offset);
+  }
+  if (offset.length() < 1e-6) return { a, b, offset, moved: false };
+  const off = offset.clone().normalize();
+  const skew = along.dot(off);
+  const moved = Math.abs(skew) > 1e-4 * along.length();
+  if (moved) b.addScaledVector(off, -skew);
+  return b.distanceTo(a) < 1e-6 ? null : { a, b, offset, moved };
+}
+
+/** Build the mesh of one definition, in its own coordinates. `paint` says how each face is painted. */
+function definitionMesh(def: Definition, paint: (f: SkpFace, corners: Vector3[]) => FacePaint): Mesh {
   const mesh = new Mesh();
   const vid = new Map<number, number>();
   const pos = new Map(def.vertices.map((v) => [v.id, new Vector3(v.x, v.y, v.z)]));
@@ -103,7 +183,7 @@ function definitionMesh(def: Definition, colorOf: (id: number | null) => string 
     let outer = loops[outerIdx];
     if (loopArea(outer.map((id) => mesh.v(id)), n) < 0) outer = [...outer].reverse();
     const holes = loops.filter((_, i) => i !== outerIdx);
-    mesh.addFace(outer, holes, colorOf(f.materialId) ?? inherited);
+    mesh.addFace(outer, holes, paint(f, outer.map((id) => mesh.v(id))));
   }
 
   // Edges that bound no face are loose lines.
@@ -121,12 +201,69 @@ function definitionMesh(def: Definition, colorOf: (id: number | null) => string 
  * in `parent` (the model root by default). Call it inside a transaction for undo.
  */
 export function importSkpModel(doc: WorkbenchDocument, model: SkpModel, name: string, parent: Group = doc.root): SkpImportResult {
-  const colors = new Map<number, string>();
-  for (const m of model.materials) if (m.id != null) colors.set(m.id, hex(m.color));
-  const colorOf = (id: number | null) => (id == null ? undefined : colors.get(id));
-
-  const result: SkpImportResult = { group: doc.newGroup(name), faces: 0, groups: 0, components: 0, tags: 0, scenes: 0, skipped: [] };
+  const result: SkpImportResult = { group: doc.newGroup(name), faces: 0, groups: 0, components: 0, tags: 0, scenes: 0, textures: 0, notes: 0, dimensions: 0, skipped: [] };
   const skipped = new Set<string>();
+
+  // Paint: a flat colour always, and a document material when there is a picture or it is see-through.
+  const paints = new Map<number, { name: string; color: string; material?: number; textured: boolean }>();
+  const pictures = new Set<string>();
+  let pictureBytes = 0;
+  const texture = (m: Material) => {
+    const t = m.texture;
+    if (!t) return undefined;
+    if (!t.data?.length) return void skipped.add('pictures missing from the file (their faces use the flat colour)');
+    if (!(t.width > 0 && t.height > 0)) return void skipped.add('pictures without a size (their faces use the flat colour)');
+    if (pictureBytes + t.data.length > MAX_PICTURES) return void skipped.add('pictures past 48 MB in one file (their faces use the flat colour)');
+    const data = pictureData(t.data);
+    if (!data) return void skipped.add('pictures in a format browsers can’t show, such as TIFF (their faces use the flat colour)');
+    if (m.colorized) skipped.add('tinting of pictures (they keep their own colours)');
+    pictureBytes += t.data.length;
+    const image = addImage(doc, data);
+    pictures.add(image);
+    return { image, width: t.width, height: t.height };
+  };
+  const byId = new Map(model.materials.filter((m) => m.id != null).map((m) => [m.id!, m]));
+  // read on first use, so paint nothing uses costs nothing
+  const paintOf = (id: number | null) => {
+    const m = id == null ? undefined : byId.get(id);
+    if (!m) return undefined;
+    let p = paints.get(m.id!);
+    if (!p) {
+      const color = hex(m.color);
+      const pic = texture(m);
+      const opacity = Math.max(0, Math.min(1, m.transparency));
+      const material = pic || opacity < 1 ? addMaterial(doc, { name: m.name, color, ...(opacity < 1 ? { opacity } : {}), ...(pic ? { texture: pic } : {}) }) : undefined;
+      paints.set(m.id!, (p = { name: m.name, color, material, textured: !!pic }));
+    }
+    return p;
+  };
+  const facePaint = (inherited: number | null) => (f: SkpFace, corners: Vector3[]): FacePaint => {
+    const own = f.materialId ?? null;
+    const p = paintOf(own) ?? paintOf(inherited);
+    if (f.backMaterialId != null && f.backMaterialId !== f.materialId) skipped.add('paint on the back of faces');
+    if (f.hidden) skipped.add('hiding of single faces (they are shown)');
+    if (!p) return {};
+    const out: FacePaint = { color: p.color, material: p.material };
+    if (!p.textured || own == null) return out;
+    if (f.uvProjected) skipped.add('projected pictures (laid flat on each face instead)');
+    else if (f.uvTransform) {
+      const t = skpTexture(f.uvTransform, new Vector3(...f.normal), corners);
+      if (!t?.exact) skipped.add('exact fit of pictures stretched by four pins (fitted at three corners)');
+      if (t) out.uv = t.uv;
+    }
+    return out;
+  };
+  /** The names of the materials a definition's faces use, kept as part data. */
+  const nameCache = new Map<string, string[]>();
+  const materialNames = (def: Definition, inherited: number | null) => {
+    const key = `${def.id}|${inherited ?? ''}`;
+    let names = nameCache.get(key);
+    if (!names) {
+      const all = def.faces.map((f) => (paintOf(f.materialId) ?? paintOf(inherited))?.name).filter((x): x is string => !!x);
+      nameCache.set(key, (names = [...new Set(all)].sort()));
+    }
+    return [...names];
+  };
 
   // Tags
   for (const l of model.layers) {
@@ -150,19 +287,19 @@ export function importSkpModel(doc: WorkbenchDocument, model: SkpModel, name: st
     return id;
   };
 
-  // Definition meshes are built once per (definition, inherited colour).
+  // Definition meshes are built once per (definition, inherited paint).
   const meshCache = new Map<string, Mesh>();
-  const meshOf = (def: Definition, inherited?: string): Mesh => {
+  const meshOf = (def: Definition, inherited: number | null): Mesh => {
     const key = `${def.id}|${inherited ?? ''}`;
     let m = meshCache.get(key);
     if (!m) {
-      m = definitionMesh(def, colorOf, inherited);
+      m = definitionMesh(def, facePaint(inherited));
       meshCache.set(key, m);
     }
     return m.clone();
   };
 
-  const place = (inst: Instance, into: Group, inherited: string | undefined, depth: number) => {
+  const place = (inst: Instance, into: Group, inherited: number | null, depth: number) => {
     const def = model.definitions.get(inst.refIdx);
     if (!def) return;
     if (def.isImage) {
@@ -173,7 +310,7 @@ export function importSkpModel(doc: WorkbenchDocument, model: SkpModel, name: st
       skipped.add('components nested more than 64 deep');
       return;
     }
-    const paint = colorOf(inst.materialId) ?? inherited;
+    const paint = paintOf(inst.materialId) ? inst.materialId : inherited;
     const g = doc.newGroup(inst.name || def.name || (def.isGroup ? 'Group' : 'Component'));
     g.matrix.copy(skpMatrix(inst.matrix));
     g.mesh = meshOf(def, paint);
@@ -181,28 +318,112 @@ export function importSkpModel(doc: WorkbenchDocument, model: SkpModel, name: st
     g.tag = tagOf(inst.layer);
     if (!def.isGroup) g.componentId = componentFor(def);
     if (Object.keys(inst.properties).length) g.attributes = { sketchup: { ...inst.properties } };
+    const names = materialNames(def, paint);
+    if (names.length) g.attributes = { ...g.attributes, sketchupMaterials: names };
     result.groups++;
     result.faces += g.mesh.faces.size;
     into.add(g);
     for (const child of def.instances) place(child, g, paint, depth + 1);
-    noteSkipped(def);
+    annotate(def, g);
   };
 
-  const noteSkipped = (def: Definition) => {
-    if (def.texts.length) skipped.add('text');
-    if (def.dimensions.length) skipped.add('dimensions');
+  // Notes and dimensions, in world coordinates, once for every placement of what holds them.
+  // like SketchUp, what holds a note can hide it too: by its tag, or by being hidden itself
+  const onTag = (layer: string | undefined, g: Group) => {
+    let tag = tagOf(layer ?? '');
+    for (let p: Group | null = g; p && !tag; p = p.parent) tag = p.tag;
+    return tag ? { tag } : {};
+  };
+  const inHidden = (g: Group) => {
+    for (let p: Group | null = g; p; p = p.parent) if (p.hidden) return true;
+    return false;
+  };
+  const arr = (v: Vector3): V3 => [v.x, v.y, v.z];
+  let corners: Map<string, { g: Group; v: number }[]> | null = null;
+  const cell = (p: Vector3) => p.toArray().map((x) => Math.round(x * 1000) || 0).join();
+  /** The corner at a point, if it's in the annotation's own group or only one part has one there. */
+  const attach = (p: Vector3, own: Group): DimensionRef | undefined => {
+    if (!corners) {
+      corners = new Map();
+      for (const g of result.group.walk()) {
+        const m = g.worldMatrix();
+        for (const [v, q] of g.mesh.verts) {
+          const key = cell(q.clone().applyMatrix4(m));
+          const list = corners.get(key);
+          if (list) list.push({ g, v });
+          else corners.set(key, [{ g, v }]);
+        }
+      }
+    }
+    const here = corners.get(cell(p)) ?? [];
+    const hit = here.find((x) => x.g === own) ?? (here.length === 1 ? here[0] : undefined);
+    return hit && { group: hit.g.id, vertex: hit.v, local: arr(hit.g.mesh.v(hit.v)) };
+  };
+  const pending: (() => void)[] = [];
+  const annotate = (def: Definition, g: Group) => {
     if (def.sectionPlanes.length) skipped.add('section planes');
+    if (def.edges.some((e) => e.soft || e.smooth)) skipped.add('softened and smoothed edges (they are drawn)');
+    for (const t of def.texts) pending.push(() => addNote(t, g));
+    for (const d of def.dimensions) pending.push(() => addDimension(d, g));
+  };
+  const room = () => {
+    if (result.notes + result.dimensions < MAX_LABELS) return true;
+    skipped.add(`notes and dimensions past the first ${MAX_LABELS}`);
+    return false;
+  };
+  const addNote = (t: TextEntity, g: Group) => {
+    const text = t.text.trim();
+    if (!text) return;
+    if (t.hidden || inHidden(g)) return void skipped.add('hidden notes');
+    if (t.leaderType === 0 || !t.point) return void skipped.add('text fixed to the screen');
+    if (!room()) return;
+    const m = g.worldMatrix();
+    const p = new Vector3(...t.point).applyMatrix4(m);
+    let offset = new Vector3();
+    if (t.leader && t.leaderType === 1) {
+      // held in the saved view's frame: across and up the screen
+      const c = model.camera;
+      if (c) {
+        const look = new Vector3(...c.target).sub(new Vector3(...c.eye)).normalize();
+        const right = look.clone().cross(new Vector3(...c.up)).normalize();
+        offset = right.clone().multiplyScalar(t.leader[0]).addScaledVector(right.cross(look), t.leader[1]);
+      }
+    } else if (t.leader) offset = new Vector3(...t.point).add(new Vector3(...t.leader)).applyMatrix4(m).sub(p);
+    const ref = attach(p, g);
+    doc.notes.push({ id: doc.nextItemId++, text, point: arr(p), ...(offset.length() > 1e-6 ? { offset: arr(offset) } : {}), ...(ref ? { ref } : {}), ...onTag(t.layer, g) });
+    result.notes++;
+  };
+  const addDimension = (d: SkpDimension, g: Group) => {
+    if (d.hidden || inHidden(g)) return void skipped.add('hidden dimensions');
+    const s = skpDimension(d);
+    if (!s) return void skipped.add('dimensions without two readable points, such as radius and angle ones');
+    if (!room()) return;
+    const m = g.worldMatrix();
+    const [a, b] = [s.a.clone().applyMatrix4(m), s.b.clone().applyMatrix4(m)];
+    const offset = s.a.clone().add(s.offset).applyMatrix4(m).sub(a);
+    // one that measures along a direction is left where it is: its far point is not a corner
+    const refA = s.moved ? undefined : attach(a, g);
+    const refB = s.moved ? undefined : attach(b, g);
+    doc.dimensions.push({ id: doc.nextItemId++, a: arr(a), b: arr(b), offset: arr(offset), ...(refA ? { refA } : {}), ...(refB ? { refB } : {}), ...(d.text.trim() ? { text: d.text.trim() } : {}), ...onTag(d.layer, g) });
+    result.dimensions++;
   };
 
   // The model's own top-level geometry and placements.
   const top = result.group;
-  top.mesh = definitionMesh(model.root, colorOf);
-  result.faces += top.mesh.faces.size;
-  for (const inst of model.root.instances) place(inst, top, undefined, 0);
-  noteSkipped(model.root);
-  if (model.dimensions.length) skipped.add('dimensions');
-  if (model.materials.some((m) => m.texture)) skipped.add('textures (faces use the average colour)');
   parent.add(top);
+  top.mesh = definitionMesh(model.root, facePaint(null));
+  const topNames = materialNames(model.root, null);
+  if (topNames.length) top.attributes = { sketchupMaterials: topNames };
+  result.faces += top.mesh.faces.size;
+  for (const inst of model.root.instances) place(inst, top, null, 0);
+  annotate(model.root, top);
+  // some files list dimensions only on the model
+  if (![model.root, ...model.definitions.values()].some((d) => d.dimensions.length)) for (const d of model.dimensions) pending.push(() => addDimension(d, top));
+  for (const add of pending) add();
+  result.textures = pictures.size;
+  if (model.unreadRootEntities > 0) {
+    skipped.add(`${model.unreadRootEntities} thing${model.unreadRootEntities === 1 ? '' : 's'} the reader couldn’t read: geometry may be missing, so check against the original`);
+  }
 
   // Guides
   for (const c of model.root.constructionLines) {

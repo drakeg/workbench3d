@@ -37,10 +37,12 @@ Long-term capabilities and rough priorities, open to discussion in issues. The a
 - [ ] Printable shop drawings: orthographic views with dimensions to PDF
 - ✅ Cut list layout: parts on sheets and boards with saw kerf, trim and grain; steel cut from 20' sticks; printable PDF cutting plan
 - ✅ Cut list: optional user-entered stock prices and material estimate (PR #40); per-board-foot and per-linear-foot price units in review
-- [ ] Cut list: edge banding, offcut reuse across projects and part labels
+- ✅ Cut list: edge banding allowance, offcut reuse across projects, glue-up strips (web)
+- [ ] Cut list: part labels
 
 ## Trade-specific add-ons
-- [ ] Woodworking: joinery (mortise & tenon, dado, dovetail), hardware library, edge banding
+- ✅ Woodworking: dados, rabbets, mortise and tenon, dowels, hinge and shelf-pin drilling (web)
+- [ ] Woodworking: dovetails, hardware library
 - [ ] Welding/fab: weld symbols, miter-cut tube ends, bend allowance for sheet metal, weight from density
 - [ ] Home: walls with openings, doors/windows, stairs calculator, framing (studs at 16" o.c.)
 - [ ] RV: floor-plan templates for common rigs, appliance blocks (fridge, cooktop, toilet, tanks), weight & balance (CG) calculator
@@ -50,7 +52,8 @@ Long-term capabilities and rough priorities, open to discussion in issues. The a
 - ✅ glTF/GLB export
 - ✅ DXF and SVG cutting profiles (CNC/laser)
 - ✅ SketchUp `.skp` import (2013 and later): groups, components, colours, tags, scenes, guides
-- [ ] SketchUp import: textures, soft/smooth edges, text and dimensions
+- ✅ SketchUp import: textures, see-through paint, text and linear dimensions (web; Mac pending)
+- [ ] SketchUp import: soft/smooth edges, section planes, placed images
 - ✅ STL import (binary and ASCII; user-specified units)
 - [ ] OBJ import
 - [ ] 3MF export for 3D printing
