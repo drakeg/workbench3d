@@ -162,6 +162,76 @@ export function serializeOverrides(raw: string | null, os: OS, overrides: Shortc
   return JSON.stringify(all);
 }
 
+/** Ready-made sets of keys, as changes to the built-in ones. */
+export const PRESETS: { id: string; name: string; about: string; keys: ShortcutOverrides }[] = [
+  { id: 'standard', name: 'Standard', about: 'The built-in keys.', keys: {} },
+  {
+    id: 'left',
+    name: 'Left side (mouse in right hand)',
+    about: 'Moves Line, Push/Pull, Move, Orbit and Pan to the left side of the keyboard.',
+    keys: { 'tool:line': 'D', 'tool:pushpull': 'V', 'tool:move': 'W', 'tool:orbit': 'Shift+Q', 'tool:pan': 'Shift+W' },
+  },
+  {
+    id: 'right',
+    name: 'Right side (mouse in left hand)',
+    about: 'Moves the tools on the left side of the keyboard to the right side.',
+    keys: {
+      'tool:eraser': 'K', 'tool:rect': 'U', 'tool:circle': 'I', 'tool:arc': 'J', 'tool:offset': 'N', 'tool:scale': 'Y',
+      'tool:rotate': 'Shift+O', 'tool:tape': 'Shift+M', 'tool:paint': 'Shift+P', 'tool:zoom': 'Shift+H', 'command:edit.component': 'Shift+K',
+    },
+  },
+];
+
+const FILE_FORMAT = 'workbench3d-shortcuts';
+
+/** What reading a shortcut file or preset came to: the changes that can be used, and what can't, in words. */
+export interface ShortcutPlan {
+  overrides: ShortcutOverrides;
+  problems: string[];
+}
+
+/** Check a set of changes against the actions there are. Unusable ones are dropped and explained; none are applied. */
+export function planOverrides(raw: Record<string, unknown>, items: ShortcutItem[], os: OS): ShortcutPlan {
+  const out: ShortcutPlan = { overrides: {}, problems: [] };
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const name = (id: string) => byId.get(id)?.name ?? id;
+  for (const [id, v] of Object.entries(raw)) {
+    if (!byId.has(id)) out.problems.push(`${id}: no such action here (an add-on may be missing).`);
+    else if (isFixed(id)) out.problems.push(`${name(id)}: a system shortcut, which stays as it is.`);
+    else if (v === null) out.overrides[id] = null;
+    else {
+      const n = typeof v === 'string' ? normalizeShortcut(v, os) : null;
+      const reason = n ? reservedReason(n, os) : 'those keys can’t be used';
+      if (!n || reason) out.problems.push(`${name(id)} (${String(v).slice(0, 40)}): ${reason}.`);
+      else out.overrides[id] = n;
+    }
+  }
+  const resolved = resolveShortcuts(items, out.overrides, os);
+  for (const [id, r] of resolved) if (r.conflict) {
+    out.problems.push(`${name(id)} has no shortcut: ${r.conflict.shortcut} goes to ${name(r.conflict.with)}.`);
+    // the loser of a clash inside the file goes without, rather than waiting to take the keys later
+    if (out.overrides[id]) out.overrides[id] = null;
+  }
+  return out;
+}
+
+/** Read an exported shortcut file. Throws, in words, if it isn't one. */
+export function readShortcutFile(text: string): Record<string, unknown> {
+  let j: { format?: unknown; version?: unknown; shortcuts?: unknown };
+  try {
+    j = JSON.parse(text);
+  } catch {
+    throw new Error('That isn’t a shortcut file.');
+  }
+  if (j?.format !== FILE_FORMAT || !j.shortcuts || typeof j.shortcuts !== 'object' || Array.isArray(j.shortcuts)) throw new Error('That isn’t a shortcut file.');
+  if (j.version !== 1) throw new Error('That shortcut file is from a newer version of Workbench3D.');
+  return j.shortcuts as Record<string, unknown>;
+}
+
+export function writeShortcutFile(overrides: ShortcutOverrides): string {
+  return JSON.stringify({ format: FILE_FORMAT, version: 1, shortcuts: overrides }, null, 2) + '\n';
+}
+
 interface Owner {
   shortcut?: string;
 }
@@ -272,6 +342,29 @@ export class Shortcuts {
     delete this.overrides[id];
     this.commit();
     return { ok: true };
+  }
+
+  /** The changes in force, for exporting or putting back. */
+  current(): ShortcutOverrides {
+    return { ...this.overrides };
+  }
+
+  /** Check a file's or preset's keys without using them. */
+  plan(raw: Record<string, unknown>): ShortcutPlan {
+    return planOverrides(raw, this.items(), this.os);
+  }
+
+  /** Swap every change for these (from `plan` or `current`). */
+  replaceAll(overrides: ShortcutOverrides): void {
+    this.overrides = {};
+    for (const [id, n] of Object.entries(overrides)) this.assign(id, n);
+    this.commit();
+  }
+
+  /** The preset in force, or undefined when the keys are the user's own. */
+  preset(): string | undefined {
+    const now = JSON.stringify(Object.entries(this.overrides).sort());
+    return PRESETS.find((p) => JSON.stringify(Object.entries(p.keys).sort()) === now)?.id;
   }
 
   resetAll(): void {

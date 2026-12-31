@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { Viewport } from './viewport';
 import { settings } from './settings';
+import { isMac } from './os';
+
+/** The button a press stands for: on a Mac, Control-click is a right-click. */
+export function pressedButton(e: { button: number; ctrlKey: boolean }, mac = isMac): number {
+  return e.button === 0 && e.ctrlKey && mac ? 2 : e.button;
+}
+
+/** Safari's trackpad pinch; other browsers send it as Ctrl + wheel. */
+type PinchEvent = UIEvent & { scale: number; clientX: number; clientY: number };
 
 export type NavMode = 'orbit' | 'pan' | 'zoom' | null;
 
@@ -9,6 +18,7 @@ export type NavMode = 'orbit' | 'pan' | 'zoom' | null;
  *  - Middle drag: orbit. Shift + middle drag: pan. Right drag: pan.
  *  - Option/Alt + drag: orbit. Option/Alt + Shift + drag: pan.
  *  - Scroll / pinch: zoom toward the cursor.
+ *  - Mac: Control + drag does what a right drag does.
  * Orbit pivots around the point under the cursor.
  */
 export class Navigation {
@@ -23,14 +33,28 @@ export class Navigation {
     this.pickPoint = pickPoint;
     vp.dom.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     vp.dom.addEventListener('contextmenu', (e) => e.preventDefault());
+    let scale = 1;
+    vp.dom.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      scale = 1;
+    });
+    vp.dom.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const p = e as PinchEvent;
+      if (!(p.scale > 0)) return;
+      const rect = vp.dom.getBoundingClientRect();
+      this.zoomAt(p.clientX - rect.left, p.clientY - rect.top, scale / p.scale);
+      scale = p.scale;
+    });
   }
 
   /** Decide whether a pointerdown is a navigation gesture. */
   wantsPointer(e: PointerEvent, toolNav: NavMode): NavMode {
-    if (e.button === 1) return e.shiftKey ? 'pan' : 'orbit';
-    if (e.button === 2) return settings().rightDragOrbits && !e.shiftKey ? 'orbit' : 'pan';
-    if (e.button === 0 && e.altKey) return e.shiftKey ? 'pan' : 'orbit';
-    if (e.button === 0 && toolNav) return toolNav;
+    const button = pressedButton(e);
+    if (button === 1) return e.shiftKey ? 'pan' : 'orbit';
+    if (button === 2) return settings().rightDragOrbits && !e.shiftKey ? 'orbit' : 'pan';
+    if (button === 0 && e.altKey) return e.shiftKey ? 'pan' : 'orbit';
+    if (button === 0 && toolNav) return toolNav;
     return null;
   }
 

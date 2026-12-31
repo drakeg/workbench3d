@@ -1,6 +1,9 @@
 import type { App } from '../app/app';
 import { kbd, menuLabel, os } from '../app/os';
-import { isFixed, shortcutFromEvent, ShortcutItem } from '../app/shortcuts';
+import { openFile, saveFile } from '../app/platform';
+import { isFixed, PRESETS, readShortcutFile, shortcutFromEvent, ShortcutItem, writeShortcutFile } from '../app/shortcuts';
+
+const FILES = [{ name: 'Shortcuts', extensions: ['json'] }];
 
 /**
  * The list of shortcuts, each one a button: click it, press the new keys. Keys that are already
@@ -12,6 +15,8 @@ export function shortcutsEditor(app: App): HTMLElement {
   let recording: { id: string; stop: () => void } | null = null;
   let note: { id: string; text: string; replace?: () => void } | null = null;
 
+  let summary: { text: string; problems: string[]; undo?: () => void } | null = null;
+
   const button = (text: string, cls: string, run: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -22,9 +27,33 @@ export function shortcutsEditor(app: App): HTMLElement {
   };
 
   const done = (id: string, r: ReturnType<App['shortcuts']['set']>, retry: () => void) => {
+    summary = null;
     note = r.ok ? null : { id, text: `${r.reason}.`, replace: r.usedBy ? retry : undefined };
     render(id);
   };
+
+  /** Swap to a whole set of keys, say what couldn't be used, and offer the way back. */
+  const use = (raw: Record<string, unknown>, what: string) => {
+    const plan = app.shortcuts.plan(raw);
+    const before = app.shortcuts.current();
+    app.shortcuts.replaceAll(plan.overrides);
+    note = null;
+    summary = {
+      text: `${what} in use.${plan.problems.length ? ' Not everything could be used:' : ''}`,
+      problems: plan.problems,
+      undo: () => {
+        app.shortcuts.replaceAll(before);
+        summary = null;
+        render();
+      },
+    };
+    render();
+  };
+  const attempt = (fn: () => Promise<void>) => () =>
+    void fn().catch((e) => {
+      summary = { text: String((e as Error)?.message ?? e), problems: [] };
+      render();
+    });
 
   const record = (item: ShortcutItem) => {
     recording?.stop();
@@ -70,11 +99,33 @@ export function shortcutsEditor(app: App): HTMLElement {
     help.textContent = 'Click a shortcut, then press the new keys. Escape cancels.';
     const all = button(menuLabel('Reset All'), 'shortcuts-reset-all', () => {
       note = null;
+      summary = null;
       app.shortcuts.resetAll();
       render();
     });
     all.disabled = !app.shortcuts.customized;
     head.append(help, all);
+    const sets = document.createElement('div');
+    sets.className = 'shortcuts-head shortcuts-sets';
+    const pick = document.createElement('select');
+    pick.setAttribute('aria-label', 'Shortcut preset');
+    const now = app.shortcuts.preset();
+    for (const p of [...PRESETS, ...(now ? [] : [{ id: 'own', name: 'My own keys', about: '' }])]) pick.append(new Option(menuLabel(p.name), p.id));
+    pick.value = now ?? 'own';
+    pick.title = PRESETS.find((p) => p.id === now)?.about ?? '';
+    pick.onchange = () => {
+      const p = PRESETS.find((x) => x.id === pick.value);
+      if (p) use(p.keys, p.name);
+    };
+    const load = button('Import…', 'shortcuts-import', attempt(async () => {
+      const f = await openFile(FILES);
+      if (f) use(readShortcutFile(f.text), f.target.name);
+    }));
+    const save = button('Export…', 'shortcuts-export', attempt(async () => void (await saveFile('workbench3d-shortcuts.json', writeShortcutFile(app.shortcuts.current()), FILES))));
+    save.disabled = !app.shortcuts.customized;
+    const files = document.createElement('span');
+    files.append(load, ' ', save);
+    sets.append(pick, files);
     const table = document.createElement('table');
     table.className = 'shortcuts';
     for (const item of app.shortcuts.items().sort((a, b) => Number(b.id.startsWith('tool:')) - Number(a.id.startsWith('tool:')))) {
@@ -122,7 +173,25 @@ export function shortcutsEditor(app: App): HTMLElement {
         name.append(line);
       }
     }
-    root.append(head, table);
+    root.append(head, sets);
+    if (summary) {
+      const box = document.createElement('div');
+      box.className = 'shortcuts-summary';
+      box.setAttribute('role', 'status');
+      box.append(summary.text);
+      if (summary.undo) box.append(' ', button('Undo', 'shortcuts-undo', summary.undo));
+      if (summary.problems.length) {
+        const ul = document.createElement('ul');
+        for (const p of summary.problems) {
+          const li = document.createElement('li');
+          li.textContent = p;
+          ul.append(li);
+        }
+        box.append(ul);
+      }
+      root.append(box);
+    }
+    root.append(table);
     if (focus) root.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(focus)}"] .shortcut-key`)?.focus({ preventScroll: true });
   };
   render();

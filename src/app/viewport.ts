@@ -138,7 +138,7 @@ export class Viewport {
     fill.position.set(0.6, 0.5, 0.3);
     this.scene.add(fill);
 
-    this.scene.add(this.helpers, this.model, this.annotations, this.overlay, this.inferenceOverlay);
+    this.scene.add(this.planeGrid, this.helpers, this.model, this.annotations, this.overlay, this.inferenceOverlay);
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'label-layer';
     container.appendChild(this.labelLayer);
@@ -666,6 +666,33 @@ export class Viewport {
 
   // ---------- overlay (tool previews) ----------
 
+  private planeGrid = new THREE.Group();
+
+  /** Show a grid on the drawing plane, or take it away. */
+  showPlane(p: { origin: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3 } | null, half = 48): void {
+    disposeDeep(this.planeGrid, true);
+    this.planeGrid.clear();
+    if (p) {
+      const pos: number[] = [];
+      const N = 8;
+      const put = (a: number, b: number) => {
+        const q = p.origin.clone().addScaledVector(p.u, a).addScaledVector(p.v, b);
+        pos.push(q.x, q.y, q.z);
+      };
+      for (let i = -N; i <= N; i++) {
+        const t = (i / N) * half;
+        put(t, -half);
+        put(t, half);
+        put(-half, t);
+        put(half, t);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      this.planeGrid.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: COLORS.select, transparent: true, opacity: 0.35, depthWrite: false })));
+    }
+    this.requestRender();
+  }
+
   clearOverlay(): void {
     for (const c of this.overlay.children) {
       const temp = (c.userData as { tempMaterial?: LineMaterial }).tempMaterial;
@@ -776,6 +803,12 @@ export class Viewport {
   }
 }
 
+let isolatedOut: ReadonlySet<number> = new Set<number>();
+/** Groups whose own geometry is out of sight while others are isolated. */
+export function setIsolatedOut(ids: ReadonlySet<number>): void {
+  isolatedOut = ids;
+}
+
 let hiddenTags = new Set<string>();
 /** Tags whose groups are currently hidden. */
 export function setHiddenTags(tags: Set<string>): void {
@@ -783,6 +816,7 @@ export function setHiddenTags(tags: Set<string>): void {
 }
 
 export function isHidden(g: Group): boolean {
+  if (isolatedOut.has(g.id)) return true;
   for (let p: Group | null = g; p; p = p.parent) if (p.hidden || (p.tag && hiddenTags.has(p.tag))) return true;
   return false;
 }

@@ -4,6 +4,8 @@ import { offerUnreadableWork, registerCommands, restoreAutosave } from './app/co
 import { CircleTool, LineTool, RectangleTool } from './tools/draw';
 import { MoveTool, OrbitTool, PanTool, PushPullTool, RotateTool, ZoomTool } from './tools/modify';
 import { FollowMeTool } from './tools/followMe';
+import { ChamferTool, FilletTool } from './tools/edges';
+import { PlaneTool } from './tools/plane';
 import { Arc3Tool, ArcTool, DimensionTool, OffsetTool, PolygonTool, ScaleTool, SectionTool, TapeTool } from './tools/more';
 import { EraserTool, PaintTool, SelectTool } from './tools/select';
 import { AddOnManager } from './plugins/api';
@@ -78,12 +80,15 @@ async function boot() {
     new PushPullTool(),
     new FollowMeTool(),
     new OffsetTool(),
+    new FilletTool(),
+    new ChamferTool(),
     new MoveTool(),
     new RotateTool(),
     new ScaleTool(),
     new TapeTool(),
     new DimensionTool(),
     new SectionTool(),
+    new PlaneTool(),
     OrbitTool,
     PanTool,
     ZoomTool,

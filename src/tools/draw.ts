@@ -22,8 +22,9 @@ export function lineColor(a: THREE.Vector3, b: THREE.Vector3): number {
 }
 
 /** Choose a drawing plane from what's under the cursor: the face, or the ground. */
-export function planeFromInference(inf: Inference, lock: Axis | null): THREE.Vector3 {
+export function planeFromInference(inf: Inference, lock: Axis | null, app?: App): THREE.Vector3 {
   if (lock) return new THREE.Vector3(lock === 'x' ? 1 : 0, lock === 'y' ? 1 : 0, lock === 'z' ? 1 : 0);
+  if (app?.drawPlane) return app.drawPlane.n.clone();
   if (inf.kind === 'on-face' && inf.normal) return inf.normal.clone().normalize();
   if (inf.group && inf.vertexId !== undefined) {
     // endpoint on a face: use that face's plane if there's exactly one obvious one
@@ -34,6 +35,26 @@ export function planeFromInference(inf: Inference, lock: Axis | null): THREE.Vec
     }
   }
   return new THREE.Vector3(0, 0, 1);
+}
+
+/** Directions for a rectangle or circle: the drawing plane's own when drawing on it. */
+function planeAxes(app: App, n: THREE.Vector3): { u: THREE.Vector3; v: THREE.Vector3 } {
+  const dp = app.drawPlane;
+  return dp && dp.n.dot(n) > 0.9999 ? { u: dp.u.clone(), v: dp.v.clone() } : planeBasis(n);
+}
+
+/** Press, drag, release draws in one stroke, as well as click, move, click. */
+class Stroke {
+  private at: { x: number; y: number } | null = null;
+  press(e: ToolEvent): void {
+    this.at = { x: e.x, y: e.y };
+  }
+  /** True when this release ends a drag rather than a click. */
+  released(e: ToolEvent): boolean {
+    const a = this.at;
+    this.at = null;
+    return !!a && Math.hypot(e.x - a.x, e.y - a.y) > 6;
+  }
 }
 
 function setMarker(app: App, inf: Inference): void {
@@ -48,7 +69,8 @@ export class LineTool implements Tool {
   icon = icons.line;
   shortcut = 'L';
   vcbLabel = 'Length';
-  hint = 'Click to start a line, click to add points. Close a loop to make a face. Type a length and press Enter. Arrow keys lock an axis.';
+  hint = 'Click to start a line, click to add points, or drag to draw one line. Close a loop to make a face. Type a length and press Enter. Arrow keys lock an axis.';
+  private stroke = new Stroke();
   private points: THREE.Vector3[] = [];
   private current: THREE.Vector3 | null = null;
   private lock: Axis | null = null;
@@ -78,7 +100,15 @@ export class LineTool implements Tool {
   pointerDown(e: ToolEvent, app: App): void {
     const from = this.points[this.points.length - 1];
     const inf = app.infer(e, { from, lockAxis: from ? this.lock : null });
+    this.stroke.press(e);
     this.addPoint(inf.point, app);
+  }
+
+  pointerUp(e: ToolEvent, app: App): void {
+    if (!this.stroke.released(e) || !this.points.length) return;
+    this.pointerMove(e, app);
+    this.addPoint(this.current!, app);
+    if (this.points.length) this.cancel(app); // a drag is one line, not the start of a chain
   }
 
   private addPoint(p: THREE.Vector3, app: App): void {
@@ -143,7 +173,8 @@ export class RectangleTool implements Tool {
   icon = icons.rect;
   shortcut = 'R';
   vcbLabel = 'Dimensions';
-  hint = 'Click the first corner, then the opposite corner. Draws on the face under the cursor, or the ground. Type "width, depth" and press Enter.';
+  hint = 'Click the first corner, then the opposite corner, or drag between them. Draws on the face under the cursor, or the ground. Type "width, depth" and press Enter.';
+  private stroke = new Stroke();
   private p0: THREE.Vector3 | null = null;
   private n = new THREE.Vector3(0, 0, 1);
   private u = new THREE.Vector3(1, 0, 0);
@@ -191,12 +222,19 @@ export class RectangleTool implements Tool {
     app.setVCB(`${app.fmt(Math.abs(this.dims.du))}, ${app.fmt(Math.abs(this.dims.dv))}`);
   }
 
+  pointerUp(e: ToolEvent, app: App): void {
+    if (!this.stroke.released(e) || !this.p0) return;
+    this.pointerMove(e, app);
+    this.commit(app);
+  }
+
   pointerDown(e: ToolEvent, app: App): void {
     if (!this.p0) {
+      this.stroke.press(e);
       const inf = app.infer(e);
       this.p0 = inf.point.clone();
-      this.n = planeFromInference(inf, this.lock);
-      const b = planeBasis(this.n);
+      this.n = planeFromInference(inf, this.lock, app);
+      const b = planeAxes(app, this.n);
       this.u = b.u;
       this.v = b.v;
       this.dims = { du: 0, dv: 0 };
@@ -247,8 +285,9 @@ export class CircleTool implements Tool {
   icon = icons.circle;
   shortcut = 'C';
   vcbLabel = 'Radius';
-  hint = 'Click the centre, then the radius. Type a radius and press Enter, or type "36s" to change the number of sides.';
+  hint = 'Click the centre, then the radius, or drag out from the centre. Type a radius and press Enter, or type "36s" to change the number of sides.';
   segments = 24;
+  private stroke = new Stroke();
   private c: THREE.Vector3 | null = null;
   private n = new THREE.Vector3(0, 0, 1);
   private u = new THREE.Vector3(1, 0, 0);
@@ -297,12 +336,19 @@ export class CircleTool implements Tool {
     app.setVCB(app.fmt(this.r), 'Radius');
   }
 
+  pointerUp(e: ToolEvent, app: App): void {
+    if (!this.stroke.released(e) || !this.c) return;
+    this.pointerMove(e, app);
+    this.commit(app);
+  }
+
   pointerDown(e: ToolEvent, app: App): void {
     if (!this.c) {
+      this.stroke.press(e);
       const inf = app.infer(e);
       this.c = inf.point.clone();
-      this.n = planeFromInference(inf, this.lock);
-      const b = planeBasis(this.n);
+      this.n = planeFromInference(inf, this.lock, app);
+      const b = planeAxes(app, this.n);
       this.u = b.u;
       this.v = b.v;
       this.r = 0;

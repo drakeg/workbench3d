@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { App } from '../app/app';
 import { Group } from '../core/document';
 import { parseEdgeKey } from '../core/mesh';
+import { isHidden } from '../app/viewport';
 import { icons } from './icons';
 import { Tool, ToolEvent } from './tool';
 
@@ -13,7 +14,7 @@ interface Picked {
 }
 
 /** Pick what's under the cursor in the current editing context. Clicking outside the context steps out of it. */
-export function pickEntity(app: App, e: { x: number; y: number }, allowExit = true): Picked | null {
+export function pickEntity(app: App, e: { x: number; y: number }, allowExit = true, evenLocked = false): Picked | null {
   const edge = app.pickEdge(e.x, e.y);
   const hit = app.vp.raycastFaces(app.vp.ray(e.x, e.y));
   if (edge && (!hit || app.entityFor(hit.group)?.kind !== 'group')) return { kind: 'edge', id: edge };
@@ -25,7 +26,15 @@ export function pickEntity(app: App, e: { x: number; y: number }, allowExit = tr
   }
   if (!ent) return null;
   if (ent.kind === 'raw') return { kind: 'face', id: hit.faceId };
+  if (!evenLocked && app.doc.lockOn(ent.group)) return null;
   return { kind: 'group', id: ent.group.id, group: ent.group };
+}
+
+/** Say so when what was clicked can't be picked because its tag is locked. */
+export function explainLock(app: App, e: { x: number; y: number }): void {
+  const p = pickEntity(app, e, false, true);
+  const lock = p?.group && app.doc.lockOn(p.group);
+  if (lock) app.sayLocked(lock);
 }
 
 function setHover(app: App, p: Picked | null): void {
@@ -148,6 +157,7 @@ export class SelectTool implements Tool {
         return;
       }
       if (!e.shift) app.clearSelection();
+      explainLock(app, e);
       return;
     }
     if (!e.shift) {
@@ -161,7 +171,7 @@ export class SelectTool implements Tool {
   }
 
   doubleClick(e: ToolEvent, app: App): void {
-    const p = pickEntity(app, e, false);
+    const p = pickEntity(app, e, false, true);
     if (!p) {
       if (app.context.parent) app.exitGroup();
       return;
@@ -191,10 +201,11 @@ export class SelectTool implements Tool {
     const m = ctx.worldMatrix();
     const W = (id: number) => ctx.mesh.v(id).clone().applyMatrix4(m);
     const sel = add ? app.selection : { faces: new Set<number>(), edges: new Set<string>(), groups: new Set<number>() };
-    for (const f of ctx.mesh.faces.values()) if (test(ctx.mesh.faceVertexIds(f).map(W))) sel.faces.add(f.id);
-    for (const [k, [a, b]] of ctx.mesh.allEdges()) if (test([W(a), W(b)])) sel.edges.add(k);
+    const loose = !isHidden(ctx);
+    if (loose) for (const f of ctx.mesh.faces.values()) if (test(ctx.mesh.faceVertexIds(f).map(W))) sel.faces.add(f.id);
+    if (loose) for (const [k, [a, b]] of ctx.mesh.allEdges()) if (test([W(a), W(b)])) sel.edges.add(k);
     for (const g of ctx.children) {
-      if (!app.doc.isGroupShown(g)) continue;
+      if (!app.isShown(g)) continue;
       const b = g.localBounds();
       if (b.isEmpty()) continue;
       const gm = g.worldMatrix();

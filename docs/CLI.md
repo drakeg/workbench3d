@@ -60,3 +60,7 @@ A list of up to 500, made in order. Numbers are inches; text such as `"3/4\""` o
 | `make_component`, `put_in`, `delete` | Share contents between copies; move into another group; remove |
 
 Copies of a component share their contents. `resize`, `paint`, and `set` with material or stock change every copy, and the result says how many others changed. Add `"only": true` to change just one, which makes it its own component.
+
+## Locked tags
+
+A part whose tag is locked in the app, or that contains one, can't be changed from here; the whole list of changes is refused. Unlock the tag in the app first.

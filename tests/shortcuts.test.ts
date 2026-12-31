@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeShortcut, parseOverrides, reservedReason, resolveShortcuts, serializeOverrides, shortcutFromEvent, Shortcuts, SHORTCUTS_KEY } from '../src/app/shortcuts';
+import { normalizeShortcut, parseOverrides, reservedReason, resolveShortcuts, serializeOverrides, shortcutFromEvent, Shortcuts, SHORTCUTS_KEY, PRESETS, ShortcutItem, planOverrides, readShortcutFile, writeShortcutFile } from '../src/app/shortcuts';
+import { pressedButton } from '../src/app/navigation';
 
 const memory = (start: Record<string, string> = {}) => {
   const data = { ...start };
@@ -106,5 +107,51 @@ describe('saving shortcuts', () => {
     expect(parseOverrides('{nope', 'mac')).toEqual({});
     expect(parseOverrides('null', 'mac')).toEqual({});
     expect(parseOverrides(JSON.stringify({ mac: { 'tool:line': 7, 'tool:a': 'Escape', 'tool:b': 'Mod+B', 'command:edit.copy': 'K', junk: 'J' } }), 'mac')).toEqual({ 'tool:b': 'Mod+B' });
+  });
+});
+
+describe('presets and files (WB-034)', () => {
+  const items: ShortcutItem[] = [
+    { id: 'command:edit.copy', name: 'Copy', default: 'Mod+C' },
+    { id: 'tool:line', name: 'Line', default: 'L' },
+    { id: 'tool:move', name: 'Move', default: 'M' },
+    { id: 'tool:rect', name: 'Rectangle', default: 'R' },
+  ];
+
+  it('uses what it can and explains the rest', () => {
+    const p = planOverrides({ 'tool:line': 'm', 'tool:move': 'M', 'tool:rect': '5', 'command:edit.copy': 'K', 'tool:gone': 'K', 'tool:x': 3 }, items, 'windows');
+    expect(p.overrides).toEqual({ 'tool:line': 'M', 'tool:move': null });
+    expect(p.problems).toHaveLength(5);
+    expect(p.problems.join(' ')).toMatch(/Move has no shortcut: M goes to Line/);
+  });
+
+  it('says whose default keys were taken', () => {
+    expect(planOverrides({ 'tool:line': 'M' }, items, 'mac').problems).toEqual(['Move has no shortcut: M goes to Line.']);
+  });
+
+  it('round-trips a file and refuses others', () => {
+    const o = { 'tool:line': 'Shift+M', 'tool:rect': null };
+    expect(readShortcutFile(writeShortcutFile(o))).toEqual(o);
+    for (const bad of ['', '[]', 'null', '{}', '{"format":"workbench3d-shortcuts","version":1}', '{"format":"workbench3d-shortcuts","version":2,"shortcuts":{}}']) expect(() => readShortcutFile(bad)).toThrow(/shortcut file/);
+  });
+
+  it('built-in presets fit every system without a clash or a reserved key', () => {
+    for (const os of ['mac', 'windows', 'linux'] as const)
+      for (const p of PRESETS) {
+        const all = Object.keys(p.keys).map((id) => ({ id, name: id }));
+        const others = ['L', 'R', 'C', 'P', 'M', 'Q', 'O', 'H', 'Z', 'E', 'B', 'A', 'F', 'S', 'T', 'G', 'Space', 'Shift+Z', 'Shift+X', 'Shift+I', 'Shift+?'];
+        const plan = planOverrides(p.keys, all, os);
+        expect(plan.problems).toEqual([]);
+        expect(plan.overrides).toEqual(p.keys);
+        const freed: Record<string, string> = { 'tool:line': 'L', 'tool:pushpull': 'P', 'tool:move': 'M', 'tool:orbit': 'O', 'tool:pan': 'H', 'tool:eraser': 'E', 'tool:rect': 'R', 'tool:circle': 'C', 'tool:arc': 'A', 'tool:offset': 'F', 'tool:scale': 'S', 'tool:rotate': 'Q', 'tool:tape': 'T', 'tool:paint': 'B', 'tool:zoom': 'Z', 'command:edit.component': 'G' };
+        const left = others.filter((k) => !Object.keys(p.keys).some((id) => freed[id] === k));
+        for (const k of Object.values(p.keys)) expect(left).not.toContain(k);
+      }
+  });
+
+  it('Control-click is a right-click on a Mac only', () => {
+    expect(pressedButton({ button: 0, ctrlKey: true }, true)).toBe(2);
+    expect(pressedButton({ button: 0, ctrlKey: true }, false)).toBe(0);
+    expect(pressedButton({ button: 0, ctrlKey: false }, true)).toBe(0);
   });
 });

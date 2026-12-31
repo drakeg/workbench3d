@@ -193,6 +193,14 @@ describe('WB-025: operations', () => {
   });
 });
 
+it('WB-037: parts on a locked tag are refused', () => {
+  const doc = new WorkbenchDocument();
+  const { made } = applyOperations(doc, [{ ...SHELF, tag: 'Frame' }]);
+  doc.setTagLocked('Frame', true);
+  expect(() => applyOperations(doc, [{ op: 'paint', id: made.shelf, color: '#C8A064' }])).toThrow(/locked tag Frame/);
+  expect(() => applyOperations(doc, [{ ...SHELF, parent: made.shelf }])).toThrow(/locked tag Frame/);
+});
+
 describe('WB-025: MCP server', () => {
   const talk = async (write: boolean, messages: unknown[]) => {
     const [input, output] = [new PassThrough(), new PassThrough()];

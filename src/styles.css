@@ -1472,3 +1472,70 @@ table.cutlist.compact td {
     order: -1;
   }
 }
+
+/* Modes that are on (isolate, drawing plane), and how to leave them */
+.modes {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 8;
+}
+.mode-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 4px 3px 12px;
+  box-shadow: 0 4px 14px var(--shadow);
+}
+.mode-chip button {
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lock svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.mini.lock:not(.on) {
+  opacity: 0.45;
+}
+.mini:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.shortcuts-sets {
+  padding-top: 0;
+}
+.shortcuts-sets select {
+  font: inherit;
+  max-width: 60%;
+}
+.shortcuts-summary {
+  margin: 0 12px 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.shortcuts-summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

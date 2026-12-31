@@ -15,7 +15,7 @@ const schema = {
   material: ['id', 'name', 'color', 'opacity', 'texture'],
   texture: ['image', 'width', 'height'],
   image: ['id', 'data'],
-  tag: ['name', 'visible', 'color'],
+  tag: ['name', 'visible', 'color', 'locked'],
   scene: ['name', 'camera', 'hiddenTags', 'activeSection'],
   camera: ['position', 'target', 'perspective'],
   section: ['id', 'point', 'normal', 'active'],

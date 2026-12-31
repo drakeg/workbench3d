@@ -39,6 +39,8 @@ export interface InferOptions {
   /** Skip specific vertices (e.g. geometry being moved), keyed `${groupId}:${vertexId}`. */
   excludeVerts?: Set<string>;
   noFaces?: boolean;
+  /** The drawing plane's own two directions, snapped to like axes. */
+  planeAxes?: THREE.Vector3[];
 }
 
 export const AXES: Record<Axis, THREE.Vector3> = {
@@ -188,6 +190,7 @@ export function infer(x: number, y: number, root: Group, vp: Viewport, opts: Inf
       color: cssColor(AXIS_COLORS[a]),
       kind: 'axis' as InferKind,
     }));
+    for (const dir of opts.planeAxes ?? []) if (!alignedAxis(dir)) dirs.push({ dir, label: 'Along Plane', color: MAGENTA, kind: 'parallel' });
     if (hints.edge) {
       const ed = hints.edge.b.clone().sub(hints.edge.a).normalize();
       if (!alignedAxis(ed)) {

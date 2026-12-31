@@ -6,7 +6,7 @@ import { closestParamOnLine, planeBasis } from '../core/geom';
 import { parseLength } from '../core/units';
 import { axisFromKey, lineColor, planeFromInference } from './draw';
 import { icons } from './icons';
-import { pickEntity } from './select';
+import { explainLock, pickEntity } from './select';
 import { Tool, ToolEvent } from './tool';
 
 type Live = ReturnType<App['live']>;
@@ -144,7 +144,10 @@ export class PushPullTool implements Tool {
 function ensureSelection(app: App, e: ToolEvent): boolean {
   if (!app.selectionEmpty()) return true;
   const p = pickEntity(app, e, false);
-  if (!p) return false;
+  if (!p) {
+    explainLock(app, e);
+    return false;
+  }
   if (p.kind === 'face') app.setSelection({ faces: [p.id as number] });
   else if (p.kind === 'edge') app.setSelection({ edges: [p.id as string] });
   else app.setSelection({ groups: [p.id as number] });
