@@ -103,18 +103,21 @@ struct DimensionLabels: View {
         let _ = editor.viewVersion
         ZStack(alignment: .topLeading) {
             ForEach(editor.doc.dimensions, id: \.id) { d in
-                if d.a.count == 3, d.b.count == 3, d.offset.count == 3 {
+                if d.a.count == 3, d.b.count == 3, d.offset.count == 3, editor.doc.isTagVisible(d.tag ?? "") {
                     let a = V3(d.a[0], d.a[1], d.a[2])
                     let b = V3(d.b[0], d.b[1], d.b[2])
                     let offset = V3(d.offset[0], d.offset[1], d.offset[2])
                     let point = editor.camera.project((a + b) / 2 + offset)
                     if !point.behind, a.distance(to: b).isFinite, a.distance(to: b) > 1e-5 {
-                        Text(editor.fmt(a.distance(to: b)))
+                        Text((d.isDetached ? "⚠ " : "") + d.label(editor.fmt(a.distance(to: b))))
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 3)
+                            .foregroundStyle(d.isDetached ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                             .background(.regularMaterial, in: .capsule)
                             .fixedSize()
+                            .help(d.isDetached ? "The geometry this dimension measured was deleted or changed; it no longer updates." : "")
+                            .accessibilityLabel(d.label(editor.fmt(a.distance(to: b))) + (d.isDetached ? ", no longer attached to the model" : ""))
                             .position(x: point.x, y: point.y - 12)
                     }
                 }

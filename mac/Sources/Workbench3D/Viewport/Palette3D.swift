@@ -23,6 +23,8 @@ enum Palette3D {
     static var loose: SIMD4<Float> { pick(0x1D1F22, 0xD7DCE2) }
     static var selection: SIMD4<Float> { pick(0x1A73E8, 0x4C9BFF) }
     static var selectionFill: SIMD4<Float> { pick(0x1A73E8, 0x4C9BFF, 0.3) }
+    /// A dimension whose geometry is gone.
+    static var warning: SIMD4<Float> { pick(0xC62828, 0xFF6B6B) }
     static var hover: SIMD4<Float> { pick(0xF2A900, 0xF5B82E) }
     static var hoverFill: SIMD4<Float> { pick(0xF2A900, 0xF5B82E, 0.25) }
     static var grid: SIMD4<Float> { pick(0xD5DAE0, 0x30363D) }

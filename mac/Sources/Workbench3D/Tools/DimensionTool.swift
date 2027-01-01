@@ -11,10 +11,12 @@ final class DimensionTool: Tool {
     let symbol = "ruler"
     let shortcut: Character? = "D"
     let vcbLabel = "Offset"
-    let hint = "Click the first point, the second point, and then the dimension-line offset. Type an offset to finish."
+    let hint = "Click two points (or an edge), then move out and click to place the dimension. It follows the corners and midpoints it was attached to. Type an offset to finish."
 
     private var a: V3?
     private var b: V3?
+    private var refA: DimensionRef?
+    private var refB: DimensionRef?
     private var offset = V3.zero
     private var inferredPoint: V3?
     
@@ -23,10 +25,21 @@ final class DimensionTool: Tool {
     private func reset(_ e: Editor) {
         a = nil
         b = nil
+        refA = nil
+        refB = nil
         offset = .zero
         inferredPoint = nil
         e.clearOverlay()
         e.hint = hint
+    }
+
+    /// Endpoints attach to their vertex, midpoints to their edge. Other points float.
+    private func ref(for inf: Inference, _ e: Editor) -> DimensionRef? {
+        switch inf.kind {
+        case .endpoint: inf.vertex.flatMap { e.doc.vertexRef(group: inf.group, vertex: $0) }
+        case .midpoint: inf.edge.flatMap { e.doc.midpointRef(group: inf.group, edge: $0.key) }
+        default: nil
+        }
     }
 
     /// The annotation line must be normal to the measured segment, while the
@@ -63,13 +76,25 @@ final class DimensionTool: Tool {
     }
 
     func mouseDown(_ ev: ToolEvent, _ e: Editor) {
-        let p = e.infer(ev.pt).point
+        let inf = e.infer(ev.pt)
+        let p = inf.point
         if a == nil {
-            a = p
+            if inf.kind == .onEdge, let edge = inf.edge {
+                // clicking along an edge dimensions the whole edge
+                a = edge.a
+                b = edge.b
+                refA = e.doc.vertexRef(group: inf.group, vertex: edge.key.a)
+                refB = e.doc.vertexRef(group: inf.group, vertex: edge.key.b)
+                offset = .zero
+            } else {
+                a = p
+                refA = ref(for: inf, e)
+            }
             inferredPoint = p
         } else if b == nil {
             guard p.distance(to: a!) > 1e-5 else { return }
             b = p
+            refB = ref(for: inf, e)
             offset = .zero
         } else {
             offset = perpendicularOffset(p, a: a!, b: b!)
@@ -88,7 +113,8 @@ final class DimensionTool: Tool {
                 id: e.doc.nextItemId,
                 a: [a.x, a.y, a.z],
                 b: [b.x, b.y, b.z],
-                offset: [vector.x, vector.y, vector.z]))
+                offset: [vector.x, vector.y, vector.z],
+                refA: refA, refB: refB))
             e.doc.nextItemId += 1
         }
         reset(e)

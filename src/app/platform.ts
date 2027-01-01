@@ -58,6 +58,28 @@ export async function changedOnDisk(t: FileTarget): Promise<boolean> {
   return text !== null && contentId(text) !== t.seen;
 }
 
+/** `path` ending in one of the filters' extensions; the first is added when it has none of them. */
+export function withExtension(path: string, filters: FileFilter[]): string {
+  const extensions = filters.flatMap((f) => f.extensions);
+  const name = (path.split(/[\\/]/).pop() ?? '').toLowerCase();
+  return !extensions.length || extensions.some((e) => name.endsWith(`.${e.toLowerCase()}`)) ? path : `${path}.${extensions[0]}`;
+}
+
+/**
+ * Ask where to save. Linux dialogs return the name as typed, and a model saved without .wb3d is
+ * then hidden by the Open dialog, so the extension is added. The dialog only asked about replacing
+ * the name as typed: if the full name is taken, it is shown again to ask about that one.
+ */
+export async function askSavePath(ask: (suggested: string) => Promise<string | null>, exists: (path: string) => Promise<boolean>, suggested: string, filters: FileFilter[]): Promise<string | null> {
+  for (let name = suggested; ;) {
+    const typed = await ask(name);
+    if (!typed) return null;
+    const full = withExtension(typed, filters);
+    if (full === typed || !(await exists(full))) return full;
+    name = full;
+  }
+}
+
 export async function saveFile(
   suggestedName: string,
   data: string | ArrayBuffer,
@@ -69,8 +91,20 @@ export async function saveFile(
     let path = target?.path;
     if (!path) {
       const dialog = await import('@tauri-apps/plugin-dialog');
-      path = (await dialog.save({ defaultPath: suggestedName, filters })) ?? undefined;
+      let typed = '';
+      const ask = async (defaultPath: string) => {
+        const chosen = await dialog.save({ defaultPath, filters });
+        typed = chosen ?? '';
+        return chosen;
+      };
+      const exists = (p: string) => fs.readFile(p).then(() => true, () => false);
+      path = (await askSavePath(ask, exists, suggestedName, filters)) ?? undefined;
       if (!path) return null;
+      if (path !== typed) {
+        // outside the home folder only the exact name picked may be written: keep that one then
+        const write = (p: string) => (typeof data === 'string' ? fs.writeTextFile(p, data) : fs.writeFile(p, new Uint8Array(data)));
+        await write(path).catch(() => { path = typed; });
+      }
     }
     if (typeof data === 'string') await fs.writeTextFile(path, data);
     else await fs.writeFile(path, new Uint8Array(data));

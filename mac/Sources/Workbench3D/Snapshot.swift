@@ -121,6 +121,22 @@ enum Snapshot {
                     capture(window, to: "\(dir)/window-cabinet-\(mode).png")
                 }
                 window.close()
+                // a framed door with every choice showing
+                var r = CabinetRecipe.defaults(.base)
+                r.doorStyle = "shaker"
+                r.doorJoint = "mortise"
+                r.midRails = 1
+                r.doorThickness = 1
+                let model = WBDocument()
+                if let cab = try? CabinetBuilder.insert(r, into: model) {
+                    let tall = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 1500), styleMask: [.titled], backing: .buffered, defer: false)
+                    tall.isReleasedWhenClosed = false
+                    tall.contentView = NSHostingView(rootView: CabinetBuilderView(editor: Editor(document: ModelDocument(model: model)), mode: .edit(cab.id)).frame(height: 1500).themed())
+                    tall.makeKeyAndOrderFront(nil)
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(tall, to: "\(dir)/window-cabinet-shaker.png")
+                    tall.close()
+                }
             }
 
             if wants("settings") {

@@ -165,6 +165,7 @@ final class Editor {
         let before = try? doc.data()
         let result = try body()
         syncComponents()
+        doc.refreshDimensions()
         changed()
         if let before, let after = try? doc.data() { registerUndo(name, before: before, after: after) }
         return result
@@ -204,6 +205,7 @@ final class Editor {
         try? doc.load(live.before)
         body()
         syncComponents()
+        doc.refreshDimensions()
         live.applied = true
         changed()
     }

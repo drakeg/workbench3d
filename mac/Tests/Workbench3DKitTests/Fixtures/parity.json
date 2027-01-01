@@ -1,0 +1,6243 @@
+{
+ "units": [
+  {
+   "units": {
+    "system": "imperial",
+    "fraction": 16,
+    "mmDecimals": 0
+   },
+   "note": "Sizes are shown to the nearest 1/16\"; ~ marks a rounded size.",
+   "lengths": [
+    {
+     "inches": 0.125,
+     "text": "1/8\""
+    },
+    {
+     "inches": 0.1875,
+     "text": "3/16\""
+    },
+    {
+     "inches": 0.75,
+     "text": "3/4\""
+    },
+    {
+     "inches": 0.71875,
+     "text": "~ 3/4\""
+    },
+    {
+     "inches": 11.125,
+     "text": "11 1/8\""
+    },
+    {
+     "inches": 30.1875,
+     "text": "2' 6 3/16\""
+    },
+    {
+     "inches": 131.9375,
+     "text": "10' 11 15/16\""
+    },
+    {
+     "inches": 0.3333333333333333,
+     "text": "~ 5/16\""
+    },
+    {
+     "inches": 24,
+     "text": "2' 0\""
+    },
+    {
+     "inches": 96,
+     "text": "8' 0\""
+    },
+    {
+     "inches": 0.0984251968503937,
+     "text": "~ 1/8\""
+    },
+    {
+     "inches": 39.37007874015748,
+     "text": "~ 3' 3 3/8\""
+    }
+   ]
+  },
+  {
+   "units": {
+    "system": "imperial",
+    "fraction": 64,
+    "mmDecimals": 0
+   },
+   "note": "Sizes are shown to the nearest 1/64\"; ~ marks a rounded size.",
+   "lengths": [
+    {
+     "inches": 0.125,
+     "text": "1/8\""
+    },
+    {
+     "inches": 0.1875,
+     "text": "3/16\""
+    },
+    {
+     "inches": 0.75,
+     "text": "3/4\""
+    },
+    {
+     "inches": 0.71875,
+     "text": "23/32\""
+    },
+    {
+     "inches": 11.125,
+     "text": "11 1/8\""
+    },
+    {
+     "inches": 30.1875,
+     "text": "2' 6 3/16\""
+    },
+    {
+     "inches": 131.9375,
+     "text": "10' 11 15/16\""
+    },
+    {
+     "inches": 0.3333333333333333,
+     "text": "~ 21/64\""
+    },
+    {
+     "inches": 24,
+     "text": "2' 0\""
+    },
+    {
+     "inches": 96,
+     "text": "8' 0\""
+    },
+    {
+     "inches": 0.0984251968503937,
+     "text": "~ 3/32\""
+    },
+    {
+     "inches": 39.37007874015748,
+     "text": "~ 3' 3 3/8\""
+    }
+   ]
+  },
+  {
+   "units": {
+    "system": "metric",
+    "fraction": 16,
+    "mmDecimals": 0
+   },
+   "note": "Sizes are rounded to the nearest 1 mm.",
+   "lengths": [
+    {
+     "inches": 0.125,
+     "text": "3 mm"
+    },
+    {
+     "inches": 0.1875,
+     "text": "5 mm"
+    },
+    {
+     "inches": 0.75,
+     "text": "19 mm"
+    },
+    {
+     "inches": 0.71875,
+     "text": "18 mm"
+    },
+    {
+     "inches": 11.125,
+     "text": "283 mm"
+    },
+    {
+     "inches": 30.1875,
+     "text": "767 mm"
+    },
+    {
+     "inches": 131.9375,
+     "text": "3.351 m"
+    },
+    {
+     "inches": 0.3333333333333333,
+     "text": "8 mm"
+    },
+    {
+     "inches": 24,
+     "text": "610 mm"
+    },
+    {
+     "inches": 96,
+     "text": "2.438 m"
+    },
+    {
+     "inches": 0.0984251968503937,
+     "text": "3 mm"
+    },
+    {
+     "inches": 39.37007874015748,
+     "text": "1 m"
+    }
+   ]
+  },
+  {
+   "units": {
+    "system": "metric",
+    "fraction": 16,
+    "mmDecimals": 2
+   },
+   "note": "Sizes are rounded to the nearest 0.01 mm.",
+   "lengths": [
+    {
+     "inches": 0.125,
+     "text": "3.18 mm"
+    },
+    {
+     "inches": 0.1875,
+     "text": "4.76 mm"
+    },
+    {
+     "inches": 0.75,
+     "text": "19.05 mm"
+    },
+    {
+     "inches": 0.71875,
+     "text": "18.26 mm"
+    },
+    {
+     "inches": 11.125,
+     "text": "282.58 mm"
+    },
+    {
+     "inches": 30.1875,
+     "text": "766.76 mm"
+    },
+    {
+     "inches": 131.9375,
+     "text": "3351.21 mm"
+    },
+    {
+     "inches": 0.3333333333333333,
+     "text": "8.47 mm"
+    },
+    {
+     "inches": 24,
+     "text": "609.6 mm"
+    },
+    {
+     "inches": 96,
+     "text": "2438.4 mm"
+    },
+    {
+     "inches": 0.0984251968503937,
+     "text": "2.5 mm"
+    },
+    {
+     "inches": 39.37007874015748,
+     "text": "1000 mm"
+    }
+   ]
+  }
+ ],
+ "cutList": [
+  {
+   "units": {
+    "system": "imperial",
+    "fraction": 16,
+    "mmDecimals": 0
+   },
+   "cells": [
+    {
+     "qty": "1",
+     "name": "Long rail",
+     "material": "Maple",
+     "t": "3/4\"",
+     "w": "3 1/2\"",
+     "l": "10' 11 15/16\"",
+     "boardFeet": "2.41",
+     "band": "10' 11 15/16\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Spline",
+     "material": "Maple",
+     "t": "1/8\"",
+     "w": "3/16\"",
+     "l": "2' 0\"",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Veneer",
+     "material": "Maple",
+     "t": "~ 1/16\"",
+     "w": "~ 1 1/16\"",
+     "l": "1' 0\"",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "3' 0\"",
+     "boardFeet": "9.00",
+     "band": "",
+     "notch": "1' 0\" × 1' 6\""
+    },
+    {
+     "qty": "1",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "3' 0\"",
+     "boardFeet": "4.50",
+     "band": "",
+     "notch": "1' 0\" × 1' 5\""
+    },
+    {
+     "qty": "2",
+     "name": "Side",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "2' 6 1/2\"",
+     "boardFeet": "7.63",
+     "band": "2' 6 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "11 1/8\"",
+     "l": "2' 6 3/16\"",
+     "boardFeet": "3.50",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Bottom",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "1' 10 1/2\"",
+     "l": "1' 11 3/4\"",
+     "boardFeet": "2.78",
+     "band": "1' 10 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "1' 10 7/16\"",
+     "l": "1' 11 1/4\"",
+     "boardFeet": "2.72",
+     "band": "1' 10 7/16\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.47",
+     "band": "1' 10 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.47",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth rail",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.94",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth end",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 8 3/4\"",
+     "boardFeet": "0.86",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Back",
+     "material": "Plywood",
+     "t": "1/4\"",
+     "w": "1' 10 1/2\"",
+     "l": "2' 6 1/2\"",
+     "boardFeet": "1.19",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Panel",
+     "material": "Plywood",
+     "t": "1/4\"",
+     "w": "1' 8 1/16\"",
+     "l": "2' 2 9/16\"",
+     "boardFeet": "0.93",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Stile",
+     "material": "Poplar",
+     "t": "3/4\"",
+     "w": "2 1/4\"",
+     "l": "2' 6 3/8\"",
+     "boardFeet": "0.71",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Rail",
+     "material": "Poplar",
+     "t": "3/4\"",
+     "w": "2 1/4\"",
+     "l": "1' 9 7/8\"",
+     "boardFeet": "0.51",
+     "band": "",
+     "notch": ""
+    }
+   ],
+   "csv": [
+    "Qty,Part,Material,Thickness,Width,Length,Thickness (in),Width (in),Length (in),Edge band (in),Notch width (in),Notch length (in)",
+    "1,\"Long rail\",\"Maple\",\"3/4\"\"\",\"3 1/2\"\"\",\"10' 11 15/16\"\"\",0.7500,3.5000,131.9375,131.9375,,",
+    "1,\"Spline\",\"Maple\",\"1/8\"\"\",\"3/16\"\"\",\"2' 0\"\"\",0.1250,0.1875,24.0000,,,",
+    "1,\"Veneer\",\"Maple\",\"~ 1/16\"\"\",\"~ 1 1/16\"\"\",\"1' 0\"\"\",0.0313,1.0313,12.0000,,,",
+    "2,\"Corner\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"3' 0\"\"\",0.7500,24.0000,36.0000,,12.0000,18.0000",
+    "1,\"Corner\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"3' 0\"\"\",0.7500,24.0000,36.0000,,12.0000,17.0000",
+    "2,\"Side\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"2' 6 1/2\"\"\",0.7500,24.0000,30.5000,30.5000,,",
+    "2,\"Shelf\",\"Plywood\",\"3/4\"\"\",\"11 1/8\"\"\",\"2' 6 3/16\"\"\",0.7500,11.1250,30.1875,,,",
+    "1,\"Bottom\",\"Plywood\",\"3/4\"\"\",\"1' 10 1/2\"\"\",\"1' 11 3/4\"\"\",0.7500,22.5000,23.7500,22.5000,,",
+    "1,\"Shelf\",\"Plywood\",\"3/4\"\"\",\"1' 10 7/16\"\"\",\"1' 11 1/4\"\"\",0.7500,22.4375,23.2500,22.4375,,",
+    "1,\"Stretcher\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,22.5000,,",
+    "1,\"Stretcher\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth rail\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth end\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 8 3/4\"\"\",0.7500,4.0000,20.7500,,,",
+    "1,\"Back\",\"Plywood\",\"1/4\"\"\",\"1' 10 1/2\"\"\",\"2' 6 1/2\"\"\",0.2500,22.5000,30.5000,,,",
+    "1,\"Panel\",\"Plywood\",\"1/4\"\"\",\"1' 8 1/16\"\"\",\"2' 2 9/16\"\"\",0.2500,20.0625,26.5625,,,",
+    "2,\"Stile\",\"Poplar\",\"3/4\"\"\",\"2 1/4\"\"\",\"2' 6 3/8\"\"\",0.7500,2.2500,30.3750,,,",
+    "2,\"Rail\",\"Poplar\",\"3/4\"\"\",\"2 1/4\"\"\",\"1' 9 7/8\"\"\",0.7500,2.2500,21.8750,,,"
+   ]
+  },
+  {
+   "units": {
+    "system": "imperial",
+    "fraction": 64,
+    "mmDecimals": 0
+   },
+   "cells": [
+    {
+     "qty": "1",
+     "name": "Long rail",
+     "material": "Maple",
+     "t": "3/4\"",
+     "w": "3 1/2\"",
+     "l": "10' 11 15/16\"",
+     "boardFeet": "2.41",
+     "band": "10' 11 15/16\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Spline",
+     "material": "Maple",
+     "t": "1/8\"",
+     "w": "3/16\"",
+     "l": "2' 0\"",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Veneer",
+     "material": "Maple",
+     "t": "1/32\"",
+     "w": "1 1/32\"",
+     "l": "1' 0\"",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "3' 0\"",
+     "boardFeet": "9.00",
+     "band": "",
+     "notch": "1' 0\" × 1' 6\""
+    },
+    {
+     "qty": "1",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "3' 0\"",
+     "boardFeet": "4.50",
+     "band": "",
+     "notch": "1' 0\" × 1' 5\""
+    },
+    {
+     "qty": "2",
+     "name": "Side",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "2' 0\"",
+     "l": "2' 6 1/2\"",
+     "boardFeet": "7.63",
+     "band": "2' 6 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "11 1/8\"",
+     "l": "2' 6 3/16\"",
+     "boardFeet": "3.50",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Bottom",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "1' 10 1/2\"",
+     "l": "1' 11 3/4\"",
+     "boardFeet": "2.78",
+     "band": "1' 10 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "1' 10 7/16\"",
+     "l": "1' 11 1/4\"",
+     "boardFeet": "2.72",
+     "band": "1' 10 7/16\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.47",
+     "band": "1' 10 1/2\"",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.47",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth rail",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 10 1/2\"",
+     "boardFeet": "0.94",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth end",
+     "material": "Plywood",
+     "t": "3/4\"",
+     "w": "4\"",
+     "l": "1' 8 3/4\"",
+     "boardFeet": "0.86",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Back",
+     "material": "Plywood",
+     "t": "1/4\"",
+     "w": "1' 10 1/2\"",
+     "l": "2' 6 1/2\"",
+     "boardFeet": "1.19",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Panel",
+     "material": "Plywood",
+     "t": "1/4\"",
+     "w": "1' 8 1/16\"",
+     "l": "2' 2 9/16\"",
+     "boardFeet": "0.93",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Stile",
+     "material": "Poplar",
+     "t": "3/4\"",
+     "w": "2 1/4\"",
+     "l": "2' 6 3/8\"",
+     "boardFeet": "0.71",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Rail",
+     "material": "Poplar",
+     "t": "3/4\"",
+     "w": "2 1/4\"",
+     "l": "1' 9 7/8\"",
+     "boardFeet": "0.51",
+     "band": "",
+     "notch": ""
+    }
+   ],
+   "csv": [
+    "Qty,Part,Material,Thickness,Width,Length,Thickness (in),Width (in),Length (in),Edge band (in),Notch width (in),Notch length (in)",
+    "1,\"Long rail\",\"Maple\",\"3/4\"\"\",\"3 1/2\"\"\",\"10' 11 15/16\"\"\",0.7500,3.5000,131.9375,131.9375,,",
+    "1,\"Spline\",\"Maple\",\"1/8\"\"\",\"3/16\"\"\",\"2' 0\"\"\",0.1250,0.1875,24.0000,,,",
+    "1,\"Veneer\",\"Maple\",\"1/32\"\"\",\"1 1/32\"\"\",\"1' 0\"\"\",0.0313,1.0313,12.0000,,,",
+    "2,\"Corner\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"3' 0\"\"\",0.7500,24.0000,36.0000,,12.0000,18.0000",
+    "1,\"Corner\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"3' 0\"\"\",0.7500,24.0000,36.0000,,12.0000,17.0000",
+    "2,\"Side\",\"Plywood\",\"3/4\"\"\",\"2' 0\"\"\",\"2' 6 1/2\"\"\",0.7500,24.0000,30.5000,30.5000,,",
+    "2,\"Shelf\",\"Plywood\",\"3/4\"\"\",\"11 1/8\"\"\",\"2' 6 3/16\"\"\",0.7500,11.1250,30.1875,,,",
+    "1,\"Bottom\",\"Plywood\",\"3/4\"\"\",\"1' 10 1/2\"\"\",\"1' 11 3/4\"\"\",0.7500,22.5000,23.7500,22.5000,,",
+    "1,\"Shelf\",\"Plywood\",\"3/4\"\"\",\"1' 10 7/16\"\"\",\"1' 11 1/4\"\"\",0.7500,22.4375,23.2500,22.4375,,",
+    "1,\"Stretcher\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,22.5000,,",
+    "1,\"Stretcher\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth rail\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 10 1/2\"\"\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth end\",\"Plywood\",\"3/4\"\"\",\"4\"\"\",\"1' 8 3/4\"\"\",0.7500,4.0000,20.7500,,,",
+    "1,\"Back\",\"Plywood\",\"1/4\"\"\",\"1' 10 1/2\"\"\",\"2' 6 1/2\"\"\",0.2500,22.5000,30.5000,,,",
+    "1,\"Panel\",\"Plywood\",\"1/4\"\"\",\"1' 8 1/16\"\"\",\"2' 2 9/16\"\"\",0.2500,20.0625,26.5625,,,",
+    "2,\"Stile\",\"Poplar\",\"3/4\"\"\",\"2 1/4\"\"\",\"2' 6 3/8\"\"\",0.7500,2.2500,30.3750,,,",
+    "2,\"Rail\",\"Poplar\",\"3/4\"\"\",\"2 1/4\"\"\",\"1' 9 7/8\"\"\",0.7500,2.2500,21.8750,,,"
+   ]
+  },
+  {
+   "units": {
+    "system": "metric",
+    "fraction": 16,
+    "mmDecimals": 0
+   },
+   "cells": [
+    {
+     "qty": "1",
+     "name": "Long rail",
+     "material": "Maple",
+     "t": "19 mm",
+     "w": "89 mm",
+     "l": "3.351 m",
+     "boardFeet": "2.41",
+     "band": "3.351 m",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Spline",
+     "material": "Maple",
+     "t": "3 mm",
+     "w": "5 mm",
+     "l": "610 mm",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Veneer",
+     "material": "Maple",
+     "t": "1 mm",
+     "w": "26 mm",
+     "l": "305 mm",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "610 mm",
+     "l": "914 mm",
+     "boardFeet": "9.00",
+     "band": "",
+     "notch": "305 mm × 457 mm"
+    },
+    {
+     "qty": "1",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "610 mm",
+     "l": "914 mm",
+     "boardFeet": "4.50",
+     "band": "",
+     "notch": "305 mm × 432 mm"
+    },
+    {
+     "qty": "2",
+     "name": "Side",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "610 mm",
+     "l": "775 mm",
+     "boardFeet": "7.63",
+     "band": "775 mm",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "283 mm",
+     "l": "767 mm",
+     "boardFeet": "3.50",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Bottom",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "572 mm",
+     "l": "603 mm",
+     "boardFeet": "2.78",
+     "band": "572 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "570 mm",
+     "l": "591 mm",
+     "boardFeet": "2.72",
+     "band": "570 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "102 mm",
+     "l": "572 mm",
+     "boardFeet": "0.47",
+     "band": "572 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "102 mm",
+     "l": "572 mm",
+     "boardFeet": "0.47",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth rail",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "102 mm",
+     "l": "572 mm",
+     "boardFeet": "0.94",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth end",
+     "material": "Plywood",
+     "t": "19 mm",
+     "w": "102 mm",
+     "l": "527 mm",
+     "boardFeet": "0.86",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Back",
+     "material": "Plywood",
+     "t": "6 mm",
+     "w": "572 mm",
+     "l": "775 mm",
+     "boardFeet": "1.19",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Panel",
+     "material": "Plywood",
+     "t": "6 mm",
+     "w": "510 mm",
+     "l": "675 mm",
+     "boardFeet": "0.93",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Stile",
+     "material": "Poplar",
+     "t": "19 mm",
+     "w": "57 mm",
+     "l": "772 mm",
+     "boardFeet": "0.71",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Rail",
+     "material": "Poplar",
+     "t": "19 mm",
+     "w": "57 mm",
+     "l": "556 mm",
+     "boardFeet": "0.51",
+     "band": "",
+     "notch": ""
+    }
+   ],
+   "csv": [
+    "Qty,Part,Material,Thickness,Width,Length,Thickness (in),Width (in),Length (in),Edge band (in),Notch width (in),Notch length (in)",
+    "1,\"Long rail\",\"Maple\",\"19 mm\",\"89 mm\",\"3.351 m\",0.7500,3.5000,131.9375,131.9375,,",
+    "1,\"Spline\",\"Maple\",\"3 mm\",\"5 mm\",\"610 mm\",0.1250,0.1875,24.0000,,,",
+    "1,\"Veneer\",\"Maple\",\"1 mm\",\"26 mm\",\"305 mm\",0.0313,1.0313,12.0000,,,",
+    "2,\"Corner\",\"Plywood\",\"19 mm\",\"610 mm\",\"914 mm\",0.7500,24.0000,36.0000,,12.0000,18.0000",
+    "1,\"Corner\",\"Plywood\",\"19 mm\",\"610 mm\",\"914 mm\",0.7500,24.0000,36.0000,,12.0000,17.0000",
+    "2,\"Side\",\"Plywood\",\"19 mm\",\"610 mm\",\"775 mm\",0.7500,24.0000,30.5000,30.5000,,",
+    "2,\"Shelf\",\"Plywood\",\"19 mm\",\"283 mm\",\"767 mm\",0.7500,11.1250,30.1875,,,",
+    "1,\"Bottom\",\"Plywood\",\"19 mm\",\"572 mm\",\"603 mm\",0.7500,22.5000,23.7500,22.5000,,",
+    "1,\"Shelf\",\"Plywood\",\"19 mm\",\"570 mm\",\"591 mm\",0.7500,22.4375,23.2500,22.4375,,",
+    "1,\"Stretcher\",\"Plywood\",\"19 mm\",\"102 mm\",\"572 mm\",0.7500,4.0000,22.5000,22.5000,,",
+    "1,\"Stretcher\",\"Plywood\",\"19 mm\",\"102 mm\",\"572 mm\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth rail\",\"Plywood\",\"19 mm\",\"102 mm\",\"572 mm\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth end\",\"Plywood\",\"19 mm\",\"102 mm\",\"527 mm\",0.7500,4.0000,20.7500,,,",
+    "1,\"Back\",\"Plywood\",\"6 mm\",\"572 mm\",\"775 mm\",0.2500,22.5000,30.5000,,,",
+    "1,\"Panel\",\"Plywood\",\"6 mm\",\"510 mm\",\"675 mm\",0.2500,20.0625,26.5625,,,",
+    "2,\"Stile\",\"Poplar\",\"19 mm\",\"57 mm\",\"772 mm\",0.7500,2.2500,30.3750,,,",
+    "2,\"Rail\",\"Poplar\",\"19 mm\",\"57 mm\",\"556 mm\",0.7500,2.2500,21.8750,,,"
+   ]
+  },
+  {
+   "units": {
+    "system": "metric",
+    "fraction": 16,
+    "mmDecimals": 2
+   },
+   "cells": [
+    {
+     "qty": "1",
+     "name": "Long rail",
+     "material": "Maple",
+     "t": "19.05 mm",
+     "w": "88.9 mm",
+     "l": "3351.21 mm",
+     "boardFeet": "2.41",
+     "band": "3351.21 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Spline",
+     "material": "Maple",
+     "t": "3.18 mm",
+     "w": "4.76 mm",
+     "l": "609.6 mm",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Veneer",
+     "material": "Maple",
+     "t": "0.79 mm",
+     "w": "26.19 mm",
+     "l": "304.8 mm",
+     "boardFeet": "0.00",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "609.6 mm",
+     "l": "914.4 mm",
+     "boardFeet": "9.00",
+     "band": "",
+     "notch": "304.8 mm × 457.2 mm"
+    },
+    {
+     "qty": "1",
+     "name": "Corner",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "609.6 mm",
+     "l": "914.4 mm",
+     "boardFeet": "4.50",
+     "band": "",
+     "notch": "304.8 mm × 431.8 mm"
+    },
+    {
+     "qty": "2",
+     "name": "Side",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "609.6 mm",
+     "l": "774.7 mm",
+     "boardFeet": "7.63",
+     "band": "774.7 mm",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "282.58 mm",
+     "l": "766.76 mm",
+     "boardFeet": "3.50",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Bottom",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "571.5 mm",
+     "l": "603.25 mm",
+     "boardFeet": "2.78",
+     "band": "571.5 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Shelf",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "569.91 mm",
+     "l": "590.55 mm",
+     "boardFeet": "2.72",
+     "band": "569.91 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "101.6 mm",
+     "l": "571.5 mm",
+     "boardFeet": "0.47",
+     "band": "571.5 mm",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Stretcher",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "101.6 mm",
+     "l": "571.5 mm",
+     "boardFeet": "0.47",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth rail",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "101.6 mm",
+     "l": "571.5 mm",
+     "boardFeet": "0.94",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Plinth end",
+     "material": "Plywood",
+     "t": "19.05 mm",
+     "w": "101.6 mm",
+     "l": "527.05 mm",
+     "boardFeet": "0.86",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Back",
+     "material": "Plywood",
+     "t": "6.35 mm",
+     "w": "571.5 mm",
+     "l": "774.7 mm",
+     "boardFeet": "1.19",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "1",
+     "name": "Panel",
+     "material": "Plywood",
+     "t": "6.35 mm",
+     "w": "509.59 mm",
+     "l": "674.69 mm",
+     "boardFeet": "0.93",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Stile",
+     "material": "Poplar",
+     "t": "19.05 mm",
+     "w": "57.15 mm",
+     "l": "771.53 mm",
+     "boardFeet": "0.71",
+     "band": "",
+     "notch": ""
+    },
+    {
+     "qty": "2",
+     "name": "Rail",
+     "material": "Poplar",
+     "t": "19.05 mm",
+     "w": "57.15 mm",
+     "l": "555.63 mm",
+     "boardFeet": "0.51",
+     "band": "",
+     "notch": ""
+    }
+   ],
+   "csv": [
+    "Qty,Part,Material,Thickness,Width,Length,Thickness (in),Width (in),Length (in),Edge band (in),Notch width (in),Notch length (in)",
+    "1,\"Long rail\",\"Maple\",\"19.05 mm\",\"88.9 mm\",\"3351.21 mm\",0.7500,3.5000,131.9375,131.9375,,",
+    "1,\"Spline\",\"Maple\",\"3.18 mm\",\"4.76 mm\",\"609.6 mm\",0.1250,0.1875,24.0000,,,",
+    "1,\"Veneer\",\"Maple\",\"0.79 mm\",\"26.19 mm\",\"304.8 mm\",0.0313,1.0313,12.0000,,,",
+    "2,\"Corner\",\"Plywood\",\"19.05 mm\",\"609.6 mm\",\"914.4 mm\",0.7500,24.0000,36.0000,,12.0000,18.0000",
+    "1,\"Corner\",\"Plywood\",\"19.05 mm\",\"609.6 mm\",\"914.4 mm\",0.7500,24.0000,36.0000,,12.0000,17.0000",
+    "2,\"Side\",\"Plywood\",\"19.05 mm\",\"609.6 mm\",\"774.7 mm\",0.7500,24.0000,30.5000,30.5000,,",
+    "2,\"Shelf\",\"Plywood\",\"19.05 mm\",\"282.58 mm\",\"766.76 mm\",0.7500,11.1250,30.1875,,,",
+    "1,\"Bottom\",\"Plywood\",\"19.05 mm\",\"571.5 mm\",\"603.25 mm\",0.7500,22.5000,23.7500,22.5000,,",
+    "1,\"Shelf\",\"Plywood\",\"19.05 mm\",\"569.91 mm\",\"590.55 mm\",0.7500,22.4375,23.2500,22.4375,,",
+    "1,\"Stretcher\",\"Plywood\",\"19.05 mm\",\"101.6 mm\",\"571.5 mm\",0.7500,4.0000,22.5000,22.5000,,",
+    "1,\"Stretcher\",\"Plywood\",\"19.05 mm\",\"101.6 mm\",\"571.5 mm\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth rail\",\"Plywood\",\"19.05 mm\",\"101.6 mm\",\"571.5 mm\",0.7500,4.0000,22.5000,,,",
+    "2,\"Plinth end\",\"Plywood\",\"19.05 mm\",\"101.6 mm\",\"527.05 mm\",0.7500,4.0000,20.7500,,,",
+    "1,\"Back\",\"Plywood\",\"6.35 mm\",\"571.5 mm\",\"774.7 mm\",0.2500,22.5000,30.5000,,,",
+    "1,\"Panel\",\"Plywood\",\"6.35 mm\",\"509.59 mm\",\"674.69 mm\",0.2500,20.0625,26.5625,,,",
+    "2,\"Stile\",\"Poplar\",\"19.05 mm\",\"57.15 mm\",\"771.53 mm\",0.7500,2.2500,30.3750,,,",
+    "2,\"Rail\",\"Poplar\",\"19.05 mm\",\"57.15 mm\",\"555.63 mm\",0.7500,2.2500,21.8750,,,"
+   ]
+  }
+ ],
+ "layouts": [
+  {
+   "margin": 0,
+   "kerf": 0.125,
+   "parts": [
+    {
+     "name": "Corner",
+     "width": 24,
+     "length": 36,
+     "qty": 3,
+     "canRotate": false,
+     "notch": {
+      "width": 12,
+      "length": 18
+     }
+    },
+    {
+     "name": "Insert",
+     "width": 10,
+     "length": 16,
+     "qty": 3,
+     "canRotate": false
+    },
+    {
+     "name": "Shelf",
+     "width": 11.125,
+     "length": 30.1875,
+     "qty": 5,
+     "canRotate": false
+    },
+    {
+     "name": "Top",
+     "width": 60,
+     "length": 40,
+     "qty": 1,
+     "canRotate": false
+    },
+    {
+     "name": "Turned",
+     "width": 50,
+     "length": 20,
+     "qty": 1,
+     "canRotate": true,
+     "notch": {
+      "width": 10,
+      "length": 5
+     }
+    },
+    {
+     "name": "Full",
+     "width": 48,
+     "length": 96,
+     "qty": 1,
+     "canRotate": true
+    },
+    {
+     "name": "Huge",
+     "width": 50,
+     "length": 100,
+     "qty": 1,
+     "canRotate": true,
+     "notch": {
+      "width": 1,
+      "length": 1
+     }
+    },
+    {
+     "name": "Wide",
+     "width": 97,
+     "length": 20,
+     "qty": 1,
+     "canRotate": false
+    }
+   ],
+   "pieces": [
+    {
+     "used": 1,
+     "placements": [
+      {
+       "name": "Full",
+       "x": 0,
+       "y": 0,
+       "width": 48,
+       "length": 96,
+       "rotated": false
+      }
+     ]
+    },
+    {
+     "used": 0.7026197645399306,
+     "placements": [
+      {
+       "name": "Turned",
+       "x": 0,
+       "y": 0,
+       "width": 20,
+       "length": 50,
+       "rotated": true,
+       "notch": {
+        "x": 15,
+        "y": 40,
+        "width": 5,
+        "length": 10
+       }
+      },
+      {
+       "name": "Corner",
+       "x": 20.125,
+       "y": 0,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 32.125,
+        "y": 18,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Corner",
+       "x": 0,
+       "y": 50.125,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 12,
+        "y": 68.125,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Shelf",
+       "x": 24.125,
+       "y": 50.125,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 35.375,
+       "y": 50.125,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 32.25,
+       "y": 18.125,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 12.125,
+       "y": 68.25,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      }
+     ]
+    },
+    {
+     "used": 0.3939904106987847,
+     "placements": [
+      {
+       "name": "Corner",
+       "x": 0,
+       "y": 0,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 12,
+        "y": 18,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Shelf",
+       "x": 24.125,
+       "y": 0,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 35.375,
+       "y": 0,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 0,
+       "y": 36.125,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 0,
+       "y": 66.4375,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      }
+     ]
+    }
+   ],
+   "tooBig": [
+    {
+     "name": "Huge",
+     "width": 50,
+     "length": 100,
+     "reason": "Part exceeds usable stock dimensions in every allowed orientation (an L-shaped part needs its full rectangular blank)"
+    },
+    {
+     "name": "Top",
+     "width": 60,
+     "length": 40,
+     "reason": "Part would fit rotated 90°, but grain direction prevents rotation"
+    },
+    {
+     "name": "Wide",
+     "width": 97,
+     "length": 20,
+     "reason": "Part exceeds usable stock width"
+    }
+   ]
+  },
+  {
+   "margin": 0.5,
+   "kerf": 0.125,
+   "parts": [
+    {
+     "name": "Corner",
+     "width": 24,
+     "length": 36,
+     "qty": 3,
+     "canRotate": false,
+     "notch": {
+      "width": 12,
+      "length": 18
+     }
+    },
+    {
+     "name": "Insert",
+     "width": 10,
+     "length": 16,
+     "qty": 3,
+     "canRotate": false
+    },
+    {
+     "name": "Shelf",
+     "width": 11.125,
+     "length": 30.1875,
+     "qty": 5,
+     "canRotate": false
+    },
+    {
+     "name": "Top",
+     "width": 60,
+     "length": 40,
+     "qty": 1,
+     "canRotate": false
+    },
+    {
+     "name": "Turned",
+     "width": 50,
+     "length": 20,
+     "qty": 1,
+     "canRotate": true,
+     "notch": {
+      "width": 10,
+      "length": 5
+     }
+    },
+    {
+     "name": "Full",
+     "width": 48,
+     "length": 96,
+     "qty": 1,
+     "canRotate": true
+    },
+    {
+     "name": "Huge",
+     "width": 50,
+     "length": 100,
+     "qty": 1,
+     "canRotate": true,
+     "notch": {
+      "width": 1,
+      "length": 1
+     }
+    },
+    {
+     "name": "Wide",
+     "width": 97,
+     "length": 20,
+     "qty": 1,
+     "canRotate": false
+    }
+   ],
+   "pieces": [
+    {
+     "used": 0.7026197645399306,
+     "placements": [
+      {
+       "name": "Turned",
+       "x": 0.5,
+       "y": 0.5,
+       "width": 20,
+       "length": 50,
+       "rotated": true,
+       "notch": {
+        "x": 15.5,
+        "y": 40.5,
+        "width": 5,
+        "length": 10
+       }
+      },
+      {
+       "name": "Corner",
+       "x": 20.625,
+       "y": 0.5,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 32.625,
+        "y": 18.5,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Corner",
+       "x": 0.5,
+       "y": 50.625,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 12.5,
+        "y": 68.625,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Shelf",
+       "x": 24.625,
+       "y": 50.625,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 35.875,
+       "y": 50.625,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 32.75,
+       "y": 18.625,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 12.625,
+       "y": 68.75,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      }
+     ]
+    },
+    {
+     "used": 0.3939904106987847,
+     "placements": [
+      {
+       "name": "Corner",
+       "x": 0.5,
+       "y": 0.5,
+       "width": 24,
+       "length": 36,
+       "rotated": false,
+       "notch": {
+        "x": 12.5,
+        "y": 18.5,
+        "width": 12,
+        "length": 18
+       }
+      },
+      {
+       "name": "Shelf",
+       "x": 24.625,
+       "y": 0.5,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 35.875,
+       "y": 0.5,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Shelf",
+       "x": 0.5,
+       "y": 36.625,
+       "width": 11.125,
+       "length": 30.1875,
+       "rotated": false
+      },
+      {
+       "name": "Insert",
+       "x": 0.5,
+       "y": 66.9375,
+       "width": 10,
+       "length": 16,
+       "rotated": false
+      }
+     ]
+    }
+   ],
+   "tooBig": [
+    {
+     "name": "Huge",
+     "width": 50,
+     "length": 100,
+     "reason": "Part exceeds usable stock dimensions in every allowed orientation (an L-shaped part needs its full rectangular blank)"
+    },
+    {
+     "name": "Full",
+     "width": 48,
+     "length": 96,
+     "reason": "Part fits the stock only without the required trim margin"
+    },
+    {
+     "name": "Top",
+     "width": 60,
+     "length": 40,
+     "reason": "Part would fit rotated 90°, but grain direction prevents rotation"
+    },
+    {
+     "name": "Wide",
+     "width": 97,
+     "length": 20,
+     "reason": "Part exceeds usable stock width"
+    }
+   ]
+  }
+ ],
+ "cabinets": [
+  {
+   "name": "base",
+   "recipe": {
+    "type": "base",
+    "width": 24,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 1,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood"
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      23.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      22.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Front stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      0,
+      33.75
+     ],
+     "size": [
+      22.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Back stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      19.75,
+      33.75
+     ],
+     "size": [
+      22.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      22.5,
+      0.25,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      18.875
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      23.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      23.875,
+      0.75,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 108.5
+    }
+   ]
+  },
+  {
+   "name": "wall",
+   "recipe": {
+    "type": "wall",
+    "width": 30,
+    "depth": 12,
+    "height": 30,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 2,
+    "doors": 2,
+    "toeKickHeight": 0,
+    "toeKickDepth": 0,
+    "stretchers": false,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood"
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.75,
+      12,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      29.25,
+      0,
+      0
+     ],
+     "size": [
+      0.75,
+      12,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      0
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Top",
+     "at": [
+      0.75,
+      0,
+      29.25
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      11.75,
+      0
+     ],
+     "size": [
+      28.5,
+      0.25,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf 1",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      9.875
+     ],
+     "size": [
+      28.4375,
+      11.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.4375
+    },
+    {
+     "name": "Shelf 2",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      19.375
+     ],
+     "size": [
+      28.4375,
+      11.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.4375
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      0.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      29.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 89.5
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      15.0625,
+      -0.75,
+      0.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      29.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 89.5
+    }
+   ]
+  },
+  {
+   "name": "tall",
+   "recipe": {
+    "type": "tall",
+    "width": 24,
+    "depth": 24,
+    "height": 84,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 4,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": false,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood"
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 80
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      23.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 80
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      22.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Top",
+     "at": [
+      0.75,
+      0,
+      83.25
+     ],
+     "size": [
+      22.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      22.5,
+      0.25,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf 1",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      20.075
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 2",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      35.775
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 3",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      51.475
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 4",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      67.175
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      23.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      11.875,
+      0.75,
+      79.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 183.5
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      12.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      11.875,
+      0.75,
+      79.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 183.5
+    }
+   ]
+  },
+  {
+   "name": "shaker",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker"
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      29.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      28.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Front stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      0,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Back stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      19.75,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      28.5,
+      0.25,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      18.875
+     ],
+     "size": [
+      28.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      29.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          1.90625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          26.5625
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      15.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          1.90625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          26.5625
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thick door and back",
+   "recipe": {
+    "type": "base",
+    "width": 24,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.71875,
+    "backThickness": 0.5,
+    "shelves": 1,
+    "doors": 1,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "MDF",
+    "doorThickness": 1
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.71875,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      23.28125,
+      0,
+      4
+     ],
+     "size": [
+      0.71875,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.71875,
+      0,
+      4
+     ],
+     "size": [
+      22.5625,
+      23.5,
+      0.71875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5625
+    },
+    {
+     "name": "Front stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.71875,
+      0,
+      33.78125
+     ],
+     "size": [
+      22.5625,
+      4,
+      0.71875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5625
+    },
+    {
+     "name": "Back stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.71875,
+      19.5,
+      33.78125
+     ],
+     "size": [
+      22.5625,
+      4,
+      0.71875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.71875,
+      23.5,
+      4
+     ],
+     "size": [
+      22.5625,
+      0.5,
+      30.5
+     ],
+     "material": "MDF",
+     "stock": "1/2\" mdf"
+    },
+    {
+     "name": "Shelf",
+     "component": "Shelf",
+     "at": [
+      0.75,
+      0.5,
+      18.890625
+     ],
+     "size": [
+      22.5,
+      23,
+      0.71875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.71875,
+      3,
+      0
+     ],
+     "size": [
+      22.5625,
+      0.71875,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.71875,
+      22.78125,
+      0
+     ],
+     "size": [
+      22.5625,
+      0.71875,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.71875,
+      20.5,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      23.28125,
+      3,
+      0
+     ],
+     "size": [
+      0.71875,
+      20.5,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -1,
+      4.0625
+     ],
+     "size": [
+      23.875,
+      1,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "1\" plywood",
+     "edgeBand": 108.5
+    }
+   ]
+  },
+  {
+   "name": "bottom and middle rails",
+   "recipe": {
+    "type": "tall",
+    "width": 24,
+    "depth": 24,
+    "height": 84,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 4,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": false,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "bottomRailWidth": 4,
+    "midRails": 2,
+    "panelMaterial": "MDF",
+    "panelClearance": 0.125,
+    "doorThickness": 0.875
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 80
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      23.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 80
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      22.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Top",
+     "at": [
+      0.75,
+      0,
+      83.25
+     ],
+     "size": [
+      22.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.5
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      22.5,
+      0.25,
+      80
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf 1",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      20.075
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 2",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      35.775
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 3",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      51.475
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Shelf 4",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      67.175
+     ],
+     "size": [
+      22.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 22.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      22.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      23.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.875,
+      4.0625
+     ],
+     "size": [
+      11.875,
+      0.875,
+      79.875
+     ],
+     "material": "Plywood",
+     "stock": "7/8\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.875,
+          79.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          9.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.875,
+          79.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          7.375,
+          0.875,
+          4
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.625
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.625
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          27.041666666666668
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          27.416666666666668
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          27.416666666666668
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          52.333333333333336
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          52.708333333333336
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          52.708333333333336
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          77.625
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          78
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          78
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          3.6875
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666668
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          28.979166666666668
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666668
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          54.270833333333336
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666664
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      12.0625,
+      -0.875,
+      4.0625
+     ],
+     "size": [
+      11.875,
+      0.875,
+      79.875
+     ],
+     "material": "Plywood",
+     "stock": "7/8\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.875,
+          79.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          9.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.875,
+          79.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          7.375,
+          0.875,
+          4
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.625
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.625
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          27.041666666666668
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          27.416666666666668
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          27.416666666666668
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          52.333333333333336
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          52.708333333333336
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          52.708333333333336
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "7/8\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          77.625
+         ],
+         "size": [
+          7.375,
+          0.875,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.3125,
+          78
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          9.625,
+          0.3125,
+          78
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          3.6875
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666668
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          28.979166666666668
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666668
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "MDF",
+       "stock": "1/4\" mdf",
+       "boxes": [
+        {
+         "at": [
+          1.9375,
+          0.3125,
+          54.270833333333336
+         ],
+         "size": [
+          8,
+          0.25,
+          23.666666666666664
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mortises",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "doorJoint": "mortise",
+    "midRails": 1,
+    "bottomRailWidth": 3.5
+   },
+   "problems": [],
+   "notes": [
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      29.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      28.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Front stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      0,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Back stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      19.75,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      28.5,
+      0.25,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      18.875
+     ],
+     "size": [
+      28.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      29.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 15.0625,
+         "note": "Middle rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 15.0625,
+         "note": "Middle rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          0.75,
+          3.5
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.125
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.125
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          2.625
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          2.625
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          14.6875
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.5
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "top and bottom edges",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.375,
+         "note": "Stile"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          3.15625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          11.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          16.59375
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          11.875
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      15.0625,
+      -0.75,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 15.0625,
+         "note": "Middle rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          0.75,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 15.0625,
+         "note": "Middle rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          0.75,
+          3.5
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.125
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          3.125
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          2.625
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          2.625
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 2.625,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Middle rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          14.6875
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.5
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          15.0625
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.5
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "top and bottom edges",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.5,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "bottom edge",
+         "offset2": 0.375,
+         "note": "Stile"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "3/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          0.75,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.25,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.25,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.25,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          3.15625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          11.875
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.25,
+          16.59375
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          11.875
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thin tenons",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "doorJoint": "mortise",
+    "doorThickness": 1.25,
+    "joinery": "butt"
+   },
+   "problems": [],
+   "notes": [
+    "Butt joints: the panels need screws, dowels or pocket screws. None are listed.",
+    "Edge banding thickness is not taken off part sizes.",
+    "The tenons are as thick as the panel, under a quarter of the frame: thin for a strong joint."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      29.25,
+      0,
+      4
+     ],
+     "size": [
+      0.75,
+      24,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30.5
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      4
+     ],
+     "size": [
+      28.5,
+      23.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Front stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      0,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Back stretcher",
+     "component": "Stretcher",
+     "at": [
+      0.75,
+      19.75,
+      33.75
+     ],
+     "size": [
+      28.5,
+      4,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      23.75,
+      4
+     ],
+     "size": [
+      28.5,
+      0.25,
+      30.5
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf",
+     "component": "Shelf",
+     "at": [
+      0.78125,
+      0.5,
+      18.875
+     ],
+     "size": [
+      28.4375,
+      23.25,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.4375
+    },
+    {
+     "name": "Toe kick",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      3,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Plinth back rail",
+     "component": "Plinth rail",
+     "at": [
+      0.75,
+      23,
+      0
+     ],
+     "size": [
+      28.5,
+      0.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left plinth end",
+     "component": "Plinth end",
+     "at": [
+      0,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Right plinth end",
+     "component": "Plinth end",
+     "at": [
+      29.25,
+      3,
+      0
+     ],
+     "size": [
+      0.75,
+      20.75,
+      4
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood"
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -1.25,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      1.25,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "1 1/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          1.25,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          1.25,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          1.25,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.5,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.5,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.5,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.5,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          1.25,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.5,
+          1.90625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          26.5625
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      15.0625,
+      -1.25,
+      4.0625
+     ],
+     "size": [
+      14.875,
+      1.25,
+      30.375
+     ],
+     "material": "Plywood",
+     "stock": "1 1/4\" plywood",
+     "pieces": [
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          1.25,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Stile",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          12.625,
+          0,
+          0
+         ],
+         "size": [
+          2.25,
+          1.25,
+          30.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 30.375,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 0.5,
+         "note": "Rail"
+        },
+        {
+         "kind": "mortise",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 1.3125,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "bottom edge",
+         "offset2": 28.5,
+         "note": "Rail"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          0
+         ],
+         "size": [
+          10.375,
+          1.25,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.5,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.5,
+          0
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.5,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.5,
+          0.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Rail",
+       "material": "Poplar",
+       "stock": "1 1/4\" poplar",
+       "boxes": [
+        {
+         "at": [
+          2.25,
+          0,
+          28.125
+         ],
+         "size": [
+          10.375,
+          1.25,
+          2.25
+         ]
+        },
+        {
+         "at": [
+          1.875,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          12.625,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.375,
+          0.25,
+          1.875
+         ]
+        },
+        {
+         "at": [
+          1,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        },
+        {
+         "at": [
+          13,
+          0.5,
+          28.5
+         ],
+         "size": [
+          0.875,
+          0.25,
+          1.375
+         ]
+        }
+       ],
+       "ops": [
+        {
+         "kind": "groove",
+         "face": "inside edge",
+         "width": 0.25,
+         "depth": 0.375,
+         "length": 12.875,
+         "through": true,
+         "from": "front face",
+         "offset": 0.5,
+         "note": "panel"
+        },
+        {
+         "kind": "tenon",
+         "face": "both ends",
+         "width": 0.25,
+         "depth": 1.25,
+         "length": 1.375,
+         "from": "front face",
+         "offset": 0.5,
+         "from2": "outside edge",
+         "offset2": 0.5,
+         "note": "haunched, 3/8\" long over the full tongue"
+        }
+       ]
+      },
+      {
+       "name": "Panel",
+       "material": "Plywood",
+       "stock": "1/4\" plywood",
+       "boxes": [
+        {
+         "at": [
+          1.90625,
+          0.5,
+          1.90625
+         ],
+         "size": [
+          11.0625,
+          0.25,
+          26.5625
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "fixed shelves",
+   "recipe": {
+    "type": "wall",
+    "width": 30,
+    "depth": 12,
+    "height": 30,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 2,
+    "doors": 2,
+    "toeKickHeight": 0,
+    "toeKickDepth": 0,
+    "stretchers": false,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "shelfMount": "fixed",
+    "joinery": "butt"
+   },
+   "problems": [],
+   "notes": [
+    "Butt joints: the panels need screws, dowels or pocket screws. None are listed.",
+    "Fixed shelves without dados need their own fasteners.",
+    "Edge banding thickness is not taken off part sizes."
+   ],
+   "parts": [
+    {
+     "name": "Left side",
+     "component": "Side",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      0.75,
+      12,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30
+    },
+    {
+     "name": "Right side",
+     "component": "Side",
+     "at": [
+      29.25,
+      0,
+      0
+     ],
+     "size": [
+      0.75,
+      12,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 30
+    },
+    {
+     "name": "Bottom",
+     "at": [
+      0.75,
+      0,
+      0
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Top",
+     "at": [
+      0.75,
+      0,
+      29.25
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Back",
+     "at": [
+      0.75,
+      11.75,
+      0
+     ],
+     "size": [
+      28.5,
+      0.25,
+      30
+     ],
+     "material": "Plywood",
+     "stock": "1/4\" plywood"
+    },
+    {
+     "name": "Shelf 1",
+     "component": "Shelf",
+     "at": [
+      0.75,
+      0,
+      9.875
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Shelf 2",
+     "component": "Shelf",
+     "at": [
+      0.75,
+      0,
+      19.375
+     ],
+     "size": [
+      28.5,
+      11.75,
+      0.75
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 28.5
+    },
+    {
+     "name": "Left door",
+     "component": "Door",
+     "at": [
+      0.0625,
+      -0.75,
+      0.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      29.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 89.5
+    },
+    {
+     "name": "Right door",
+     "component": "Door",
+     "at": [
+      15.0625,
+      -0.75,
+      0.0625
+     ],
+     "size": [
+      14.875,
+      0.75,
+      29.875
+     ],
+     "material": "Plywood",
+     "stock": "3/4\" plywood",
+     "edgeBand": 89.5
+    }
+   ]
+  },
+  {
+   "name": "too narrow",
+   "recipe": {
+    "type": "base",
+    "width": 2,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 1,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood"
+   },
+   "problems": [
+    "Width must be at least 3 1/2\" (two sides plus 2\").",
+    "The doors would be under 2\" wide."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "thick back",
+   "recipe": {
+    "type": "base",
+    "width": 24,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 21,
+    "shelves": 1,
+    "doors": 1,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood"
+   },
+   "problems": [
+    "Back thickness over 1\" is unusual; check the units.",
+    "The back leaves less than 4\" of inside depth.",
+    "Depth must be at least 25\".",
+    "The toe kick is set back deeper than the cabinet."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "long tenons",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "doorJoint": "mortise",
+    "tenonLength": 2.5
+   },
+   "problems": [
+    "Tenons can be at most 1 15/16\" long in these stiles."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "short tenons",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "doorJoint": "mortise",
+    "tenonLength": 0.25,
+    "railWidth": 1.5
+   },
+   "problems": [
+    "Tenons must be longer than the 3/8\" groove.",
+    "The rails are too narrow for haunched tenons."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "loose panel",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "panelClearance": 0.75
+   },
+   "problems": [
+    "Panel clearance must be less than both grooves together, or the panel falls out."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "too many rails",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "midRails": 4
+   },
+   "problems": [
+    "Middle rails must be 0 to 3."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "rails taller than the door",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "midRails": 3,
+    "railWidth": 8
+   },
+   "problems": [
+    "Shaker doors need to be at least 44\" tall for these rails."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "thin door",
+   "recipe": {
+    "type": "base",
+    "width": 30,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 2,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorStyle": "shaker",
+    "doorThickness": 0.25
+   },
+   "problems": [
+    "The panel must be thinner than the door frame."
+   ],
+   "notes": [],
+   "parts": []
+  },
+  {
+   "name": "door too thick",
+   "recipe": {
+    "type": "base",
+    "width": 24,
+    "depth": 24,
+    "height": 34.5,
+    "thickness": 0.75,
+    "backThickness": 0.25,
+    "shelves": 1,
+    "doors": 1,
+    "toeKickHeight": 4,
+    "toeKickDepth": 3,
+    "stretchers": true,
+    "reveal": 0.125,
+    "material": "Plywood",
+    "backMaterial": "Plywood",
+    "doorThickness": 3
+   },
+   "problems": [
+    "Door thickness must be more than 0 and at most 2\"."
+   ],
+   "notes": [],
+   "parts": []
+  }
+ ]
+}

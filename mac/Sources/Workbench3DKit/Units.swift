@@ -106,6 +106,15 @@ public enum Units {
         return s == "-0" ? "0" : s
     }
 
+    /// A number with a fixed count of decimals, exact halves rounded away from zero as the web app
+    /// does (7.625 is "7.63"). `String(format:)` rounds those to even.
+    public static func fixed(_ v: Double, _ decimals: Int) -> String {
+        let m = pow(10, Double(decimals)), x = abs(v)
+        let p = x * m
+        let isHalf = p - p.rounded(.down) == 0.5 && (-p).addingProduct(x, m) == 0
+        return String(format: "%.\(decimals)f", isHalf ? (v < 0 ? -1 : 1) * p.rounded(.up) / m : v)
+    }
+
     /// Format inches for display: 1 1/2", 2' 6 1/2", 38 mm.
     public static func format(_ inches: Double, units: UnitSettings = .default) -> String {
         if units.system == .metric {

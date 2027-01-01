@@ -69,6 +69,8 @@ final class PushPullTool: Tool {
         var d = 0.0
         var down: CGPoint
         var verts: Set<String>
+        /// Looking straight along the push direction: pointer movement says nothing about which way.
+        var endOn = false
     }
     private var op: Op?
     private var lastD = 0.0
@@ -91,9 +93,11 @@ final class PushPullTool: Tool {
         let d: Double
         if [.endpoint, .midpoint, .onEdge].contains(inf.kind) {
             d = (inf.point - op.start).dot(op.n)
+            op.endOn = false
             show(e, inf)
         } else {
             d = closestParamOnLine(op.start, op.n, ev.ray.origin, ev.ray.direction)
+            op.endOn = abs(op.n.dot(ev.ray.direction.normalized)) > 0.996
             show(e, nil)
         }
         apply(&op, d, e)
@@ -147,7 +151,7 @@ final class PushPullTool: Tool {
         guard let v = Units.parse(text, units: e.doc.units) else { return false }
         if var o = op {
             // ground faces point down: a typed distance pulls them up
-            let sign: Double = abs(o.d) > 1e-6 ? (o.d < 0 ? -1 : 1) : (o.n.z < -0.99 ? -1 : 1)
+            let sign: Double = abs(o.d) > 1e-6 && !o.endOn ? (o.d < 0 ? -1 : 1) : (o.n.z < -0.99 ? -1 : 1)
             apply(&o, sign * v, e)
             op = o
             finish(e)

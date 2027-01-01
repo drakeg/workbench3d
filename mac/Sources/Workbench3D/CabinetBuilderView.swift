@@ -43,13 +43,7 @@ extension Editor {
         let origin = b.isEmpty ? V3(0, 0, r.type == .wall ? 54 : 0) : V3(b.max.x, max(0, b.min.y), r.type == .wall ? 54 : 0)
         var wall: CabinetRecipe?
         if uppers && r.type == .base {
-            var w = CabinetRecipe.defaults(.wall)
-            w.thickness = r.thickness
-            w.backThickness = r.backThickness
-            w.material = r.material
-            w.backMaterial = r.backMaterial
-            w.doorStyle = r.doorStyle
-            w.frameMaterial = r.frameMaterial
+            let w = r.switched(to: .wall)
             wall = w
         }
         let parent = context
@@ -143,7 +137,12 @@ struct CabinetBuilderView: View {
                 Section("Material") {
                     row("Sheet thickness", $r.thickness, help: "3/4\" plywood is often 23/32\"")
                     row("Back thickness", $r.backThickness)
-                    TextField("Material", text: Binding(get: { r.material }, set: { r.material = $0; r.backMaterial = $0 }))
+                    // the back follows the carcass until it is given its own material
+                    TextField("Material", text: Binding(get: { r.material }, set: {
+                        if r.backMaterial == r.material { r.backMaterial = $0 }
+                        r.material = $0
+                    }))
+                    TextField("Back material", text: $r.backMaterial)
                 }
                 Section("Inside and doors") {
                     Stepper("Shelves: \(r.shelves)", value: $r.shelves, in: 0...12)
@@ -163,11 +162,22 @@ struct CabinetBuilderView: View {
                             Text("Slab").tag("slab")
                             Text("Shaker (frame and panel)").tag("shaker")
                         }
+                        row("Door thickness", shakerBinding(\.doorThickness, r.thickness))
                         if r.isShaker {
                             row("Stile width", shakerBinding(\.stileWidth, 2.25))
                             row("Rail width", shakerBinding(\.railWidth, 2.25))
+                            row("Bottom rail width", shakerBinding(\.bottomRailWidth, r.railWidth ?? 2.25))
+                            Stepper("Middle rails: \(r.midRails ?? 0)", value: Binding(get: { r.midRails ?? 0 }, set: { r.midRails = $0 }), in: 0...3)
+                            Picker("Rail joint", selection: Binding(get: { r.doorJoint ?? "stub" }, set: { r.doorJoint = $0 })) {
+                                Text("Stub tongues").tag("stub")
+                                Text("Mortise and tenon").tag("mortise")
+                            }
+                            if r.doorJoint == "mortise" { row("Tenon length", shakerBinding(\.tenonLength, 1.25)) }
                             row("Panel thickness", shakerBinding(\.panelThickness, 0.25))
+                            row("Panel play", shakerBinding(\.panelClearance, 1.0 / 16), help: "Total, so the panel can move with the seasons")
                             row("Groove depth", shakerBinding(\.grooveDepth, 0.375))
+                            TextField("Panel material", text: Binding(get: { r.panelMaterial ?? r.material },
+                                                                      set: { r.panelMaterial = $0.isEmpty || $0 == r.material ? nil : $0 }))
                             TextField("Frame wood", text: Binding(get: { r.frameMaterial ?? "Poplar" }, set: { r.frameMaterial = $0 }))
                         }
                     }
@@ -190,6 +200,7 @@ struct CabinetBuilderView: View {
                                 Text(line.stock).foregroundStyle(.secondary).frame(width: 110, alignment: .trailing)
                             }
                         }
+                        ForEach(CabinetBuilder.notes(r), id: \.self) { Label($0, systemImage: "info.circle").foregroundStyle(.secondary) }
                     } else {
                         ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                     }

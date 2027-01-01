@@ -79,17 +79,83 @@ public struct Guide: Codable, Equatable, Sendable {
     }
 }
 
+/// Where a dimension end is attached: a vertex of a group's mesh, or the midpoint of an edge
+/// between two vertices. `local` is the last known position in the group's own frame, used to
+/// find the point again if the vertex id changes. Same shape as DimensionRef in src/core/document.ts.
+public struct DimensionRef: Codable, Equatable, Sendable {
+    public var group: Int
+    public var vertex: Int?
+    public var edge: [Int]?
+    public var local: V3Array
+
+    public init(group: Int, vertex: Int, local: V3) {
+        self.group = group
+        self.vertex = vertex
+        self.local = [local.x, local.y, local.z]
+    }
+
+    public init(group: Int, edge: EdgeKey, local: V3) {
+        self.group = group
+        self.edge = [edge.a, edge.b]
+        self.local = [local.x, local.y, local.z]
+    }
+
+    var isValid: Bool {
+        guard group >= 0, local.count == 3, local.allSatisfy(\.isFinite) else { return false }
+        if let vertex { return edge == nil && vertex >= 0 }
+        return edge?.count == 2 && edge!.allSatisfy { $0 >= 0 }
+    }
+}
+
+/// A linear dimension between two world points, drawn offset by `offset`. With refs, a and b follow
+/// the geometry they measure; `detached` is set when that geometry is gone (the dimension then
+/// keeps its last position).
 public struct Dimension: Codable, Equatable, Sendable {
     public var id: Int
     public var a: V3Array
     public var b: V3Array
     public var offset: V3Array
+    public var refA: DimensionRef?
+    public var refB: DimensionRef?
+    /// True or absent, as the web app writes it.
+    public var detached: Bool?
+    /// Shown instead of the measured length; `<>` in it stands for the measurement.
+    public var text: String?
+    public var tag: String?
 
-    public init(id: Int, a: V3Array, b: V3Array, offset: V3Array) {
+    public init(id: Int, a: V3Array, b: V3Array, offset: V3Array, refA: DimensionRef? = nil, refB: DimensionRef? = nil) {
         self.id = id
         self.a = a
         self.b = b
         self.offset = offset
+        self.refA = refA
+        self.refB = refB
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        a = try c.decode(V3Array.self, forKey: .a)
+        b = try c.decode(V3Array.self, forKey: .b)
+        offset = try c.decode(V3Array.self, forKey: .offset)
+        // a malformed attachment is dropped (the dimension keeps its saved points) rather than failing the file
+        func ref(_ key: CodingKeys) -> DimensionRef? {
+            guard let r = try? c.decodeIfPresent(DimensionRef.self, forKey: key), r.isValid else { return nil }
+            return r
+        }
+        refA = ref(.refA)
+        refB = ref(.refB)
+        detached = try c.decodeIfPresent(Bool.self, forKey: .detached) == true ? true : nil
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        tag = try c.decodeIfPresent(String.self, forKey: .tag)
+    }
+
+    public var isDetached: Bool { detached == true }
+
+    /// What the dimension says, given its measured length already formatted.
+    public func label(_ measured: String) -> String {
+        guard let text, !text.isEmpty else { return measured }
+        return text.replacingOccurrences(of: "<>", with: measured)
     }
 }
 
@@ -176,7 +242,7 @@ private enum FileCompatibility {
         "face": ["id", "outer", "holes", "color"],
         "units": ["system", "fraction", "mmDecimals"],
         "guide": ["id", "point", "dir"],
-        "dimension": ["id", "a", "b", "offset"],
+        "dimension": ["id", "a", "b", "offset", "refA", "refB", "detached", "text", "tag"],
         "tag": ["name", "visible", "color"],
         "scene": ["name", "camera", "hiddenTags", "activeSection"],
         "camera": ["position", "target", "perspective"],
@@ -464,6 +530,59 @@ public final class WBDocument {
         g.matrix = keep
     }
 
+    // MARK: dimensions
+
+    /// A ref to a vertex, or nil if the group or vertex isn't there.
+    public func vertexRef(group: Int?, vertex: Int) -> DimensionRef? {
+        guard let group, let g = findGroup(group), let p = g.mesh.verts[vertex] else { return nil }
+        return DimensionRef(group: group, vertex: vertex, local: p)
+    }
+
+    /// A ref to the midpoint of an edge.
+    public func midpointRef(group: Int?, edge: EdgeKey) -> DimensionRef? {
+        guard let group, let g = findGroup(group), let a = g.mesh.verts[edge.a], let b = g.mesh.verts[edge.b] else { return nil }
+        return DimensionRef(group: group, edge: edge, local: (a + b) / 2)
+    }
+
+    /// The world point a ref is at now, or nil if its geometry is gone. Updates the ref.
+    private func resolve(_ ref: inout DimensionRef) -> V3Array? {
+        guard let g = findGroup(ref.group) else { return nil }
+        let p: V3
+        if let vertex = ref.vertex {
+            if let q = g.mesh.verts[vertex] { p = q } else {
+                guard let found = g.mesh.findVertex(V3(ref.local[0], ref.local[1], ref.local[2])) else { return nil }
+                ref.vertex = found
+                p = g.mesh.v(found)
+            }
+        } else {
+            guard let e = ref.edge, e.count == 2, let a = g.mesh.verts[e[0]], let b = g.mesh.verts[e[1]],
+                  g.mesh.edgeUsed(EdgeKey(e[0], e[1])) else { return nil }
+            p = (a + b) / 2
+        }
+        ref.local = [p.x, p.y, p.z]
+        let w = g.worldMatrix.transformPoint(p)
+        return [w.x, w.y, w.z]
+    }
+
+    /// Move attached dimensions to the geometry they measure, and flag those whose geometry is gone.
+    /// Runs at the end of every change, so the result is part of the undo step.
+    public func refreshDimensions() {
+        for i in dimensions.indices where dimensions[i].refA != nil || dimensions[i].refB != nil {
+            var d = dimensions[i]
+            var lost = false
+            if var r = d.refA {
+                if let p = resolve(&r) { d.a = p } else { lost = true }
+                d.refA = r
+            }
+            if var r = d.refB {
+                if let p = resolve(&r) { d.b = p } else { lost = true }
+                d.refB = r
+            }
+            d.detached = lost ? true : nil
+            if d != dimensions[i] { dimensions[i] = d }
+        }
+    }
+
     // MARK: components
 
     public func component(_ id: Int?) -> ComponentDef? { id.flatMap { i in components.first { $0.id == i } } }
@@ -486,15 +605,21 @@ public final class WBDocument {
         let kids = source.children.map(\.json)
         for other in instances(of: cid) where other !== source && !other.isAncestor(of: source) && !source.isAncestor(of: other) {
             other.mesh = Mesh(json: meshJSON)
-            for c in other.children { other.remove(c) }
-            for k in kids {
+            let was = other.children
+            for c in was { other.remove(c) }
+            for (i, k) in kids.enumerated() {
                 var copy = k
-                func reId(_ x: inout GroupJSON) {
-                    x.id = nextGroupId
-                    nextGroupId += 1
-                    for i in x.children.indices { reId(&x.children[i]) }
+                // matching nested parts keep their ids, so dimensions attached to them stay attached
+                func reId(_ x: inout GroupJSON, _ old: Group?) {
+                    if let old { x.id = old.id } else {
+                        x.id = nextGroupId
+                        nextGroupId += 1
+                    }
+                    for i in x.children.indices {
+                        reId(&x.children[i], old.flatMap { $0.children.indices.contains(i) ? $0.children[i] : nil })
+                    }
                 }
-                reId(&copy)
+                reId(&copy, was.indices.contains(i) ? was[i] : nil)
                 other.add(Group(json: copy))
             }
         }

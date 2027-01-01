@@ -25,6 +25,7 @@ extension Editor {
         perform("Rename Tag") {
             doc.tags[i].name = name
             for g in doc.root.all where g.tag == old { g.tag = name }
+            for d in doc.dimensions.indices where doc.dimensions[d].tag == old { doc.dimensions[d].tag = name }
             for s in doc.scenes.indices { doc.scenes[s].hiddenTags = doc.scenes[s].hiddenTags.map { $0 == old ? name : $0 } }
         }
     }
@@ -39,6 +40,7 @@ extension Editor {
         perform("Delete Tag") {
             doc.tags.removeAll { $0.name == name }
             for g in doc.root.all where g.tag == name { g.tag = "" }
+            for d in doc.dimensions.indices where doc.dimensions[d].tag == name { doc.dimensions[d].tag = nil }
             for s in doc.scenes.indices { doc.scenes[s].hiddenTags.removeAll { $0 == name } }
         }
     }
