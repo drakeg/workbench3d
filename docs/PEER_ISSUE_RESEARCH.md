@@ -39,6 +39,23 @@ Each numbered line is independent Workbench3D work; source links are provenance 
 - **WB-037 (P3):** Locked tags, isolate selection, oriented planes and undoable drag-to-reparent preserving world geometry. Sources: [ingelibre/ingetrazo #1510](https://github.com/ingelibre/ingetrazo/issues/1510), [ingelibre/ingetrazo ##1490](https://github.com/ingelibre/ingetrazo/issues/1490), [ingelibre/ingetrazo ##1514](https://github.com/ingelibre/ingetrazo/issues/1514); [sawhorse3d/sawhorse #117](https://github.com/sawhorse3d/sawhorse/issues/117).
 - **WB-038 (P2):** Fabrication sections: persistent section origin, hidden-line quality, capped cut hatches only after validity checks. Sources: [FreeCAD/FreeCAD #32058](https://github.com/FreeCAD/FreeCAD/issues/32058), [FreeCAD/FreeCAD ##31072](https://github.com/FreeCAD/FreeCAD/issues/31072); [jasonsutter87/sketchcraft #62](https://github.com/jasonsutter87/sketchcraft/issues/62).
 
+## Follow-up review, January 1, 2027
+
+Read from stored copies of public pages, each as old as shown: [Sawhorse issues](https://github.com/sawhorse3d/sawhorse/issues) (November 6) and [changelog](https://sawhorse3d.com/changelog/) (through December 31), [SketchCraft issues](https://github.com/jasonsutter87/sketchcraft/issues) (first 25 open, November 30), [OpenCutList issues](https://github.com/lairdubois/lairdubois-opencutlist-sketchup-extension/issues) (December 12) and [releases](https://github.com/lairdubois/lairdubois-opencutlist-sketchup-extension/releases) (October 13). Issue titles only, not their discussions. **Not read:** IngeTrazo and WoodSketch (fetch limits); FreeCAD and BenchUp were not checked.
+
+| Peer report | Our code | Result |
+|---|---|---|
+| [sketchcraft #350](https://github.com/jasonsutter87/sketchcraft/issues/350) typed Push/Pull goes the wrong way from straight above | Same weakness, web and Mac: the sign came from pointer jitter | Fixed, WB-041 |
+| [sawhorse #31](https://github.com/sawhorse3d/sawhorse/issues/31) Linux Save As writes no extension | Same by reading the code; not reproduced in a packaged build | Fixed, WB-042 |
+| [sawhorse #26](https://github.com/sawhorse3d/sawhorse/issues/26) metric models assume US stock | Same, web and Mac | WB-043 |
+| [sawhorse #15](https://github.com/sawhorse3d/sawhorse/issues/15) old .skp with a picture won't open | Same reader library (openskp), which still has that error | WB-044; needs an original fixture |
+| Sawhorse changelog: short dimensions overlap their text | No special handling of short dimensions | WB-045 |
+| [sawhorse #8](https://github.com/sawhorse3d/sawhorse/issues/8), [#11](https://github.com/sawhorse3d/sawhorse/issues/11) curve-heavy models slow down | Not measured: our benchmarks are parts, not curves | WB-046 |
+| [OpenCutList #1095](https://github.com/lairdubois/lairdubois-opencutlist-sketchup-extension/issues/1095) L-shaped panels; 7.1.0 metric rounding in diagrams | L parts done on the web, Mac in Sprint 13; sizes now compared in both unit systems | Covered by WB-019, WB-022 |
+| [sketchcraft #356](https://github.com/jasonsutter87/sketchcraft/issues/356) cut plan total hides unpriced materials | Our total says INCOMPLETE | No change |
+| [sawhorse #32](https://github.com/sawhorse3d/sawhorse/issues/32) Open and New don't wait for the unsaved-work answer | Covered by WB-017 tests | No change |
+| [sawhorse #21](https://github.com/sawhorse3d/sawhorse/issues/21), [#34](https://github.com/sawhorse3d/sawhorse/issues/34) saving fails on Windows | Not checked in a packaged build | Part of WB-017's remaining desktop check |
+
 ## No code reuse / provenance policy
 
 - Requirements may be derived from observable behavior and written issue descriptions. All Workbench3D algorithms, UI, fixtures and tests must be original; do not copy third-party source code, textures, documentation, screenshots, sample model files, proprietary data or assets.
