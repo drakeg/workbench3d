@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import PDFKit
 import simd
 import Workbench3DKit
 
@@ -317,6 +318,80 @@ enum SelfTest {
         dimUndo.undo()
         check("Undo Dimension removes the annotation without altering model geometry",
               de.doc.dimensions.isEmpty && de.doc.root.mesh.faces.isEmpty)
+
+        // Dimensions attach to corners, follow edits as part of the same undo step, and warn when lost.
+        let ae = Editor(document: ModelDocument(model: WBDocument()))
+        let attachUndo = UndoManager()
+        attachUndo.groupsByEvent = false
+        ae.undoManager = attachUndo
+        ae.camera.size = CGSize(width: 1000, height: 700)
+        ae.camera.look(from: V3(12, 2.9, 60), at: V3(12, 3, 0))
+        let plank = ae.doc.newGroup("Plank")
+        _ = plank.mesh.pushPull(plank.mesh.addPolygon([V3(0, 0, 0), V3(24, 0, 0), V3(24, 6, 0), V3(0, 6, 0)])!, -1)
+        ae.doc.root.add(plank)
+        ae.changed()
+        func step(_ body: () -> Void) {
+            attachUndo.beginUndoGrouping()
+            body()
+            attachUndo.endUndoGrouping()
+        }
+        ae.setTool(.dimension)
+        step {
+            for p in [V3(0, 0, 1), V3(24, 0, 1), V3(12, -4, 1)] {
+                let pt = ae.camera.project(p).point
+                let ev = ToolEvent(pt: pt, ray: ae.camera.ray(at: pt))
+                ae.tool.mouseMoved(ev, ae)
+                ae.tool.mouseDown(ev, ae)
+            }
+        }
+        check("Dimension ends clicked on corners are attached to them",
+              ae.doc.dimensions.count == 1 && ae.doc.dimensions[0].refA?.vertex != nil && ae.doc.dimensions[0].refB?.vertex != nil,
+              "\(ae.doc.dimensions)")
+        step {
+            ae.perform("Stretch") {
+                let m = ae.doc.findGroup(plank.id)!.mesh
+                m.translate(m.verts.filter { $0.value.x > 20 }.map(\.key), by: V3(6, 0, 0))
+            }
+        }
+        check("An attached dimension follows the part it measures", abs((ae.doc.dimensions.first?.b.first ?? 0) - 30) < 1e-6)
+        attachUndo.undo()
+        check("Undo puts the part and its dimension back together", abs((ae.doc.dimensions.first?.b.first ?? 0) - 24) < 1e-6)
+        step { ae.perform("Delete") { if let g = ae.doc.findGroup(plank.id) { ae.doc.root.remove(g) } } }
+        check("A dimension warns when its part is deleted", ae.doc.dimensions.first?.isDetached == true)
+        attachUndo.undo()
+        check("…and stops warning when the part comes back", ae.doc.dimensions.first?.isDetached == false)
+
+        // Typing a Push/Pull distance while looking straight down never depends on a pixel of jitter.
+        for nudge in [-3.0, 3.0] {
+            let pe = Editor(document: ModelDocument(model: WBDocument()))
+            pe.camera.size = CGSize(width: 1000, height: 700)
+            pe.camera.look(from: V3(10.01, 9.99, 120), at: V3(10, 10, 0))
+            let base = pe.doc.root.mesh.addPolygon([V3(0, 0, 0), V3(20, 0, 0), V3(20, 20, 0), V3(0, 20, 0)])!
+            _ = pe.doc.root.mesh.pushPull(base, -4)
+            pe.changed()
+            pe.setTool(.pushpull)
+            let at = pe.camera.project(V3(10.5, 10.5, 4)).point
+            pe.tool.mouseDown(ToolEvent(pt: at, ray: pe.camera.ray(at: at)), pe)
+            let moved = CGPoint(x: at.x + nudge, y: at.y + nudge)
+            pe.tool.mouseMoved(ToolEvent(pt: moved, ray: pe.camera.ray(at: moved)), pe)
+            pe.submitVCB("2")
+            check("Push/Pull 2\" from straight above raises the face (pointer moved \(Int(nudge)))", abs(pe.doc.bounds.max.z - 6) < 1e-6, "top at \(pe.doc.bounds.max.z)")
+        }
+
+        // an L-shaped part is listed with its notch and drawn in the PDF with its sizes whole
+        let lDoc = WBDocument()
+        let corner = lDoc.newGroup("Corner")
+        _ = corner.mesh.pushPull(corner.mesh.addPolygon([V3(0, 0, 0), V3(24, 0, 0), V3(24, 18, 0), V3(12, 18, 0), V3(12, 36, 0), V3(0, 36, 0)])!, -0.75)
+        corner.attributes["material"] = .string("Plywood")
+        lDoc.root.add(corner)
+        let lRows = CutList.rows(lDoc), lGroups = CutList.stockGroups(lRows)
+        let lLayouts = lGroups.map { CutList.layout($0, kerf: 0.125, margin: 0, respectGrain: true) }
+        let lPDF = CuttingPlanPDF.make(title: "Corner", rows: lRows, groups: lGroups, layouts: lLayouts, kerf: 0.125, margin: 0, respectGrain: true, units: lDoc.units)
+        let lText = PDFDocument(data: lPDF)?.string ?? ""
+        let lCells = lRows.first.map { CutList.cells($0, units: lDoc.units) }
+        check("the cutting plan prints an L-shaped part's sizes and notch in full",
+              lCells?.notch.isEmpty == false && [lCells!.w, lCells!.l, lCells!.notch].allSatisfy { lText.contains($0) }, lText)
+        try? lPDF.write(to: URL(fileURLWithPath: "/tmp/Workbench3D-selftest-corner-plan.pdf"))
 
         // Section math clips both segments and triangles without modifying source geometry.
         if let clip = SectionClip(point: [0, 0, 0], normal: [1, 0, 0]) {

@@ -239,7 +239,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         // Persistent dimensions use the same .wb3d coordinates as the web app.
         // Draw model-space extension lines, the offset measuring line and end ticks;
         // their length labels are overlaid in SwiftUI's DimensionLabels.
-        for dimension in doc.dimensions {
+        for dimension in doc.dimensions where doc.isTagVisible(dimension.tag ?? "") {
             guard dimension.a.count == 3, dimension.b.count == 3, dimension.offset.count == 3 else { continue }
             let values = dimension.a + dimension.b + dimension.offset
             guard values.allSatisfy(\.isFinite) else { continue }
@@ -251,7 +251,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             let u = axis.normalized
             let side = o.lengthSquared > 1e-10 ? o.normalized : e.camera.up
             let tick = (u.cross(side).lengthSquared > 1e-10 ? u.cross(side).normalized : e.camera.up) * 0.32
-            let color = Palette3D.selection
+            let color = dimension.isDetached ? Palette3D.warning : Palette3D.selection
             func line(_ p: V3, _ q: V3, _ width: Float = 1.2) {
                 edges.append(LineSeg(a: f4(p), b: f4(q), color: color, params: SIMD4(width, 2e-5, 0, 0)))
             }

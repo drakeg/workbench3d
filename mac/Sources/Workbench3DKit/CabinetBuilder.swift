@@ -37,11 +37,52 @@ public struct CabinetRecipe: Codable, Equatable, Sendable {
     public var panelThickness: Double?
     public var grooveDepth: Double?
     public var frameMaterial: String?
+    /// Door thickness when it isn't the carcass sheet's.
+    public var doorThickness: Double?
+    /// Shaker: a taller bottom rail, extra rails across the middle, the panel's sheet and its play.
+    public var bottomRailWidth: Double?
+    public var midRails: Int?
+    public var panelMaterial: String?
+    public var panelClearance: Double?
+    /// Shaker rails: "stub" tongues in the panel groove, or haunched tenons in mortises ("mortise").
+    public var doorJoint: String?
+    public var tenonLength: Double?
+    // Carcass joinery and drilling, set in the web app. Kept with the recipe; see `webOnly`.
+    public var joinery: String?
+    public var dadoDepth: Double?
+    public var fitClearance: Double?
+    public var backJoint: String?
+    public var backInset: Double?
+    public var shelfMount: String?
+    public var hardware: Bool?
+    public var hingeSide: String?
+    public var hingeInset: Double?
 
     public var isShaker: Bool { doorStyle == "shaker" }
     /// Shaker sizes with the web app's defaults filled in.
-    public var shaker: (stile: Double, rail: Double, panel: Double, groove: Double, wood: String) {
-        (stileWidth ?? 2.25, railWidth ?? 2.25, panelThickness ?? 0.25, grooveDepth ?? 0.375, frameMaterial ?? "Poplar")
+    public struct Shaker: Sendable {
+        public var stile, rail, bottomRail, panel, groove, clearance, tenon: Double
+        public var midRails: Int
+        public var wood, panelMaterial: String
+        public var mortise: Bool
+    }
+    public var shaker: Shaker {
+        let rail = railWidth ?? 2.25
+        return Shaker(stile: stileWidth ?? 2.25, rail: rail, bottomRail: bottomRailWidth ?? rail, panel: panelThickness ?? 0.25,
+                      groove: grooveDepth ?? 0.375, clearance: panelClearance ?? 1.0 / 16, tenon: tenonLength ?? 1.25,
+                      midRails: midRails ?? 0, wood: frameMaterial ?? "Poplar", panelMaterial: panelMaterial ?? material,
+                      mortise: doorJoint == "mortise")
+    }
+    public var doorStock: Double { doorThickness ?? thickness }
+    var fixedShelves: Bool { shelfMount == "fixed" }
+
+    /// What this recipe asks for that only the web app can build yet. Rebuilding here would lose it.
+    public var webOnly: [String] {
+        var out: [String] = []
+        if joinery == "dado" { out.append("dados in the sides") }
+        if backJoint == "rabbet" || backJoint == "groove" { out.append("a \(backJoint!) for the back") }
+        if hardware == true { out.append("hinge and shelf-pin drilling") }
+        return out
     }
 
     public static func defaults(_ k: Kind) -> CabinetRecipe {
@@ -58,19 +99,20 @@ public struct CabinetRecipe: Codable, Equatable, Sendable {
         }
     }
 
-    /// The same recipe as another type: that type's sizes, this recipe's materials.
+    /// The same recipe as another type: that type's sizes, this recipe's materials and door choices.
     public func switched(to k: Kind) -> CabinetRecipe {
-        var r = CabinetRecipe.defaults(k)
-        r.thickness = thickness
-        r.backThickness = backThickness
-        r.material = material
-        r.backMaterial = backMaterial
-        r.doorStyle = doorStyle
-        r.stileWidth = stileWidth
-        r.railWidth = railWidth
-        r.panelThickness = panelThickness
-        r.grooveDepth = grooveDepth
-        r.frameMaterial = frameMaterial
+        let d = CabinetRecipe.defaults(k)
+        var r = self
+        r.type = k
+        r.width = d.width
+        r.depth = d.depth
+        r.height = d.height
+        r.shelves = d.shelves
+        r.doors = d.doors
+        r.toeKickHeight = d.toeKickHeight
+        r.toeKickDepth = d.toeKickDepth
+        r.stretchers = d.stretchers
+        r.reveal = d.reveal
         return r
     }
 
@@ -99,6 +141,8 @@ public struct CabinetPiece: Sendable {
     public var boxes: [(at: V3, size: V3)]
     public var material: String
     public var stock: String
+    /// Grooves, mortises and tenons, as the web app records them (MachiningOp in src/core/joinery.ts).
+    public var ops: [JSONValue] = []
     public var bounds: V3 {
         var lo = V3(repeating: .infinity), hi = V3(repeating: -.infinity)
         for b in boxes {
@@ -124,6 +168,10 @@ public enum CabinetBuilder {
     static let stretcher = 4.0
     static let shelfSetback = 0.5
     static let shelfClearance = 1.0 / 32
+    /// Tenon cut back at the door's outer corner, so the mortise isn't open at the end of the stile.
+    static let haunch = 0.5
+    /// Room for glue at the bottom of a mortise.
+    static let glueSpace = 1.0 / 16
 
     /// Problems that make the recipe impossible; empty when it can be built.
     public static func validate(_ r: CabinetRecipe) -> [String] {
@@ -132,6 +180,14 @@ public enum CabinetBuilder {
             if !v.isFinite || v <= 0 { out.append("\(k) must be more than 0.") }
         }
         if !out.isEmpty { return out }
+        for (k, v) in [("doorThickness", r.doorThickness), ("bottomRailWidth", r.bottomRailWidth), ("panelClearance", r.panelClearance), ("tenonLength", r.tenonLength),
+                       ("reveal", r.reveal), ("toeKickHeight", r.toeKickHeight), ("toeKickDepth", r.toeKickDepth)] as [(String, Double?)] {
+            if let v, !v.isFinite { out.append("\(k) isn’t a number.") }
+        }
+        if !out.isEmpty { return out }
+        if !r.webOnly.isEmpty { out.append("This cabinet has \(r.webOnly.joined(separator: " and ")), set in the web app. Edit it there: rebuilding it here would lose them.") }
+        if r.backThickness > 1 { out.append("Back thickness over 1\" is unusual; check the units.") }
+        if r.depth - r.backThickness < 4 { out.append("The back leaves less than 4\" of inside depth.") }
         if r.thickness > 2 { out.append("Sheet thickness over 2\" is unusual; check the units.") }
         if r.width < 2 * r.thickness + 2 { out.append("Width must be at least \(fraction(2 * r.thickness + 2)) (two sides plus 2\").") }
         if r.depth < r.backThickness + 4 { out.append("Depth must be at least \(fraction(r.backThickness + 4)).") }
@@ -149,13 +205,36 @@ public enum CabinetBuilder {
             let d = r.shaker
             let dw = (r.width - r.reveal - Double(r.doors - 1) * r.reveal) / Double(r.doors)
             let dh = r.height - (r.type == .wall ? 0 : r.toeKickHeight) - r.reveal
-            if d.stile <= 0 || d.rail <= 0 || d.panel <= 0 || d.groove <= 0 { out.append("Stile, rail, panel and groove sizes must be more than 0.") }
+            if d.stile <= 0 || d.rail <= 0 || d.bottomRail <= 0 || d.panel <= 0 || d.groove <= 0 { out.append("Stile, rail, panel and groove sizes must be more than 0.") }
             else {
                 if dw < 2 * d.stile + 1 { out.append("Shaker doors need to be at least \(fraction(2 * d.stile + 1)) wide for these stiles.") }
-                if dh < 2 * d.rail + 1 { out.append("Shaker doors need to be at least \(fraction(2 * d.rail + 1)) tall for these rails.") }
-                if d.groove >= min(d.stile, d.rail) / 2 { out.append("The groove is too deep for the stiles and rails.") }
-                if d.panel >= r.thickness { out.append("The panel must be thinner than the door frame.") }
+                let rails = d.rail * Double(1 + d.midRails) + d.bottomRail
+                let tall = rails + 1 + Double(d.midRails)
+                if d.midRails < 0 || d.midRails > 3 { out.append("Middle rails must be 0 to 3.") }
+                else if dh < tall { out.append("Shaker doors need to be at least \(fraction(tall)) tall for these rails.") }
+                if d.clearance < 0 || d.clearance >= 2 * d.groove { out.append("Panel clearance must be less than both grooves together, or the panel falls out.") }
+                if d.mortise {
+                    if d.tenon <= d.groove { out.append("Tenons must be longer than the \(fraction(d.groove)) groove.") }
+                    if d.tenon + glueSpace > d.stile - 0.25 + 1e-9 { out.append("Tenons can be at most \(fraction(d.stile - 0.25 - glueSpace)) long in these stiles.") }
+                    if min(d.rail, d.bottomRail) - d.groove - haunch < 0.75 { out.append("The rails are too narrow for haunched tenons.") }
+                }
+                if d.groove >= min(d.stile, d.rail, d.bottomRail) / 2 { out.append("The groove is too deep for the stiles and rails.") }
+                if d.panel >= r.doorStock { out.append("The panel must be thinner than the door frame.") }
             }
+        }
+        if r.doors > 0, let dt = r.doorThickness, dt <= 0 || dt > 2 { out.append("Door thickness must be more than 0 and at most 2\".") }
+        return out
+    }
+
+    /// Things to check before cutting, for a recipe that can be built.
+    public static func notes(_ r: CabinetRecipe) -> [String] {
+        guard validate(r).isEmpty else { return [] }
+        var out: [String] = []
+        if r.joinery != nil { out.append("Butt joints: the panels need screws, dowels or pocket screws. None are listed.") }
+        if r.fixedShelves, r.shelves > 0 { out.append("Fixed shelves without dados need their own fasteners.") }
+        if parts(r).contains(where: { ($0.edgeBand ?? 0) > 0 }) { out.append("Edge banding thickness is not taken off part sizes.") }
+        if r.doors > 0, r.isShaker, r.shaker.mortise, r.shaker.panel < r.doorStock / 4 {
+            out.append("The tenons are as thick as the panel, under a quarter of the frame: thin for a strong joint.")
         }
         return out
     }
@@ -186,6 +265,10 @@ public enum CabinetBuilder {
         if r.shelves > 0 {
             for i in 1...r.shelves {
                 let z = z0 + t + opening * Double(i) / Double(r.shelves + 1) - t / 2
+                if r.fixedShelves {
+                    add(r.shelves == 1 ? "Shelf" : "Shelf \(i)", "Shelf", V3(t, 0, z), V3(inW, inD, t), band: inW)
+                    continue
+                }
                 add(r.shelves == 1 ? "Shelf" : "Shelf \(i)", "Shelf", V3(t + shelfClearance, shelfSetback, z),
                     V3(inW - 2 * shelfClearance, inD - shelfSetback, t), band: inW - 2 * shelfClearance)
             }
@@ -200,37 +283,94 @@ public enum CabinetBuilder {
         if r.doors > 0 {
             let g = max(0, r.reveal)
             let dw = (r.width - g - Double(r.doors - 1) * g) / Double(r.doors)
+            let dt = r.doorStock
             for i in 0..<r.doors {
                 add(r.doors == 1 ? "Door" : i == 0 ? "Left door" : "Right door", "Door",
-                    V3(g / 2 + Double(i) * (dw + g), -t, z0 + g / 2), V3(dw, t, hc - g))
-                if r.isShaker { p[p.count - 1].pieces = shakerPieces(r, w: dw, t: t, h: hc - g) }
+                    V3(g / 2 + Double(i) * (dw + g), -dt, z0 + g / 2), V3(dw, dt, hc - g), nil, "\(fraction(dt)) \(m.lowercased())")
+                if r.isShaker { p[p.count - 1].pieces = shakerPieces(r, w: dw, t: dt, h: hc - g) }
                 else { p[p.count - 1].edgeBand = 2 * (dw + hc - g) }
             }
         }
         return p
     }
 
-    /// A shaker door w × t × h, at cutting sizes (port of shakerPieces in src/core/cabinetBuilder.ts).
+    /// Each rail of a shaker door from the bottom up: where it is, its tongue and its tenon.
+    private struct RailSpot {
+        var name: String
+        var z, width: Double
+        var tongue, tenon: (low: Double, high: Double)
+    }
+
+    private static func railSpots(_ d: CabinetRecipe.Shaker, h: Double) -> [RailSpot] {
+        let gd = d.groove, n = d.midRails
+        let opening = (h - d.bottomRail - d.rail * Double(1 + n)) / Double(n + 1)
+        var out = [RailSpot(name: "Rail", z: 0, width: d.bottomRail, tongue: (0, d.bottomRail - gd), tenon: (haunch, d.bottomRail - gd))]
+        for i in 0..<max(0, n) {
+            let z = d.bottomRail + Double(i + 1) * opening + Double(i) * d.rail
+            let inner = (low: z + gd, high: z + d.rail - gd)
+            out.append(RailSpot(name: "Middle rail", z: z, width: d.rail, tongue: inner, tenon: inner))
+        }
+        let z = h - d.rail
+        out.append(RailSpot(name: "Rail", z: z, width: d.rail, tongue: (z + gd, h), tenon: (z + gd, h - haunch)))
+        return out
+    }
+
+    /// A shaker door w × t × h, at cutting sizes: two full-height stiles, rails between them with
+    /// tongues or tenons into the stiles, and panels floating in the grooves (port of shakerPieces
+    /// in src/core/cabinetBuilder.ts).
     public static func shakerPieces(_ r: CabinetRecipe, w: Double, t: Double, h: Double) -> [CabinetPiece] {
         let d = r.shaker
-        let s = d.stile, rw = d.rail, gd = d.groove, pt = d.panel, clearance = 1.0 / 16
-        let y0 = (t - pt) / 2
+        let s = d.stile, gd = d.groove, pt = d.panel, c = d.clearance
+        let y0 = (t - pt) / 2 // grooves are centred in the frame's thickness
         let frame = "\(fraction(t)) \(d.wood.lowercased())"
-        let panelStock = "\(fraction(pt)) \(r.material.lowercased())"
-        func rail(_ z: Double, _ tongueZ: Double) -> CabinetPiece {
-            CabinetPiece(name: "Rail", boxes: [(V3(s, 0, z), V3(w - 2 * s, t, rw)),
-                                               (V3(s - gd, y0, tongueZ), V3(gd, pt, rw - gd)),
-                                               (V3(w - s, y0, tongueZ), V3(gd, pt, rw - gd))], material: d.wood, stock: frame)
+        let panelStock = "\(fraction(pt)) \(d.panelMaterial.lowercased())"
+        let spots = railSpots(d, h: h)
+        func op(_ kind: String, _ face: String, depth: Double, length: Double, note: String, from2: (String, Double)? = nil, through: Bool = false) -> JSONValue {
+            var o: [String: JSONValue] = ["kind": .string(kind), "face": .string(face), "width": .number(pt), "depth": .number(depth), "length": .number(length),
+                                          "from": .string("front face"), "offset": .number(y0), "note": .string(note)]
+            if through { o["through"] = .bool(true) }
+            if let from2 {
+                o["from2"] = .string(from2.0)
+                o["offset2"] = .number(from2.1)
+            }
+            return .object(o)
         }
-        return [
-            CabinetPiece(name: "Stile", boxes: [(V3(0, 0, 0), V3(s, t, h))], material: d.wood, stock: frame),
-            CabinetPiece(name: "Stile", boxes: [(V3(w - s, 0, 0), V3(s, t, h))], material: d.wood, stock: frame),
-            rail(0, 0),
-            rail(h - rw, h - rw + gd),
-            CabinetPiece(name: "Panel", boxes: [(V3(s - gd + clearance / 2, y0, rw - gd + clearance / 2),
-                                                 V3(w - 2 * s + 2 * gd - clearance, pt, h - 2 * rw + 2 * gd - clearance))],
-                         material: r.material, stock: panelStock),
-        ]
+        func groove(_ face: String, _ length: Double) -> JSONValue { op("groove", face, depth: gd, length: length, note: "panel", through: true) }
+        // Operations are listed when the recipe asks for mortises; plain doors stay as they were.
+        func stile(_ x: Double) -> CabinetPiece {
+            var ops: [JSONValue] = []
+            if d.mortise {
+                ops.append(groove("inside edge", h))
+                for p in spots {
+                    ops.append(op("mortise", "inside edge", depth: d.tenon + glueSpace, length: p.tenon.high - p.tenon.low, note: p.name, from2: ("bottom edge", p.tenon.low)))
+                }
+            }
+            return CabinetPiece(name: "Stile", boxes: [(V3(x, 0, 0), V3(s, t, h))], material: d.wood, stock: frame, ops: ops)
+        }
+        func rail(_ p: RailSpot) -> CabinetPiece {
+            let tongue = p.tongue.high - p.tongue.low
+            var boxes: [(at: V3, size: V3)] = [(V3(s, 0, p.z), V3(w - 2 * s, t, p.width)),
+                                               (V3(s - gd, y0, p.tongue.low), V3(gd, pt, tongue)),
+                                               (V3(w - s, y0, p.tongue.low), V3(gd, pt, tongue))]
+            var ops: [JSONValue] = []
+            if d.mortise {
+                let high = p.tenon.high - p.tenon.low
+                for x in [s - d.tenon, w - s + gd] { boxes.append((V3(x, y0, p.tenon.low), V3(d.tenon - gd, pt, high))) }
+                let middle = p.name == "Middle rail", top = p.z > 0 && !middle
+                // measured from the outside edge, so a top and a bottom rail of one width are the same part
+                ops = [groove(middle ? "top and bottom edges" : "inside edge", w - 2 * s + 2 * d.tenon),
+                       op("tenon", "both ends", depth: d.tenon, length: high, note: middle ? "Stile" : "haunched, \(fraction(gd)) long over the full tongue",
+                          from2: (middle ? "bottom edge" : "outside edge", top ? p.z + p.width - p.tenon.high : p.tenon.low - p.z))]
+            }
+            return CabinetPiece(name: p.name, boxes: boxes, material: d.wood, stock: frame, ops: ops)
+        }
+        var out = [stile(0), stile(w - s)] + spots.map(rail)
+        for i in 0..<(spots.count - 1) {
+            let low = spots[i].z + spots[i].width - gd, high = spots[i + 1].z + gd
+            out.append(CabinetPiece(name: "Panel", boxes: [(V3(s - gd + c / 2, y0, low + c / 2), V3(w - 2 * s + 2 * gd - c, pt, high - low - c))],
+                                    material: d.panelMaterial, stock: panelStock))
+        }
+        return out
     }
 
     /// Several boxes in one mesh, kept as separate solids.
@@ -277,6 +417,10 @@ public enum CabinetBuilder {
                     c.mesh = boxes(piece.boxes)
                     for id in Array(c.mesh.faces.keys) { c.mesh.faces[id]?.color = piece.name == "Panel" ? "#c9ad7c" : "#d9bd8c" }
                     c.attributes = ["material": .string(piece.material), "stock": .string(piece.stock)]
+                    if !piece.ops.isEmpty {
+                        let size = c.mesh.bounds().size
+                        c.attributes["machining"] = .object(["size": .array([.number(size.x), .number(size.y), .number(size.z)]), "ops": .array(piece.ops)])
+                    }
                     g.add(c)
                 }
                 if let comp = part.component {

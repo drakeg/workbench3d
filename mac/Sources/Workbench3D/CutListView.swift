@@ -19,6 +19,7 @@ struct CutListView: View {
 
     private var units: UnitSettings { editor.doc.units }
     private func f(_ x: Double) -> String { Units.format(x, units: units) }
+    private func cells(_ r: CutRow) -> CutCells { CutList.cells(r, units: units) }
 
     var body: some View {
         let rows = CutList.rows(editor.doc)
@@ -66,17 +67,18 @@ struct CutListView: View {
     private func partsTable(_ rows: [CutRow]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Table(rows) {
-                TableColumn("Qty") { Text("\($0.qty)").monospacedDigit() }.width(40)
+                TableColumn("Qty") { Text(cells($0).qty).monospacedDigit() }.width(40)
                 TableColumn("Part", value: \.name)
                 TableColumn("Material", value: \.material)
-                TableColumn("T") { Text(f($0.t)).monospacedDigit() }.width(70)
-                TableColumn("W") { Text(f($0.w)).monospacedDigit() }.width(90)
-                TableColumn("L") { Text(f($0.l)).monospacedDigit() }.width(90)
-                TableColumn("Bd ft") { Text(String(format: "%.2f", $0.boardFeet)).monospacedDigit() }.width(60)
-                TableColumn("Band") { Text($0.band > 0 ? f($0.band) : "").monospacedDigit() }.width(70)
+                TableColumn("T") { Text(cells($0).t).monospacedDigit() }.width(70)
+                TableColumn("W") { Text(cells($0).w).monospacedDigit() }.width(90)
+                TableColumn("L") { Text(cells($0).l).monospacedDigit() }.width(90)
+                TableColumn("Bd ft") { Text(cells($0).boardFeet).monospacedDigit() }.width(60)
+                TableColumn("Band") { Text(cells($0).band).monospacedDigit() }.width(70)
+                TableColumn("Notch") { Text(cells($0).notch).monospacedDigit() }.width(min: 60, ideal: 90)
             }
             HStack {
-                Text("Sizes are each part's own box: thickness, width, then length (the grain runs along the length).")
+                Text("Sizes are each part's own box: thickness, width, then length (the grain runs along the length). \(CutList.precisionNote(units))")
                     .foregroundStyle(.secondary)
                 Spacer()
                 if CutList.bandFeet(rows) > 0 {
@@ -142,7 +144,7 @@ struct CutListView: View {
                     .monospacedDigit()
             }
             ForEach(Array(lay.tooBig.enumerated()), id: \.offset) { _, b in
-                Label("\(b.name) (\(f(b.length)) × \(f(b.width))) doesn't fit on this stock.", systemImage: "exclamationmark.triangle")
+                Label("\(b.name) (\(f(b.length)) × \(f(b.width))): \(b.reason).", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
             }
             ForEach(Array(lay.pieces.enumerated()), id: \.offset) { _, piece in
@@ -192,9 +194,13 @@ struct StockDrawing: View {
                 ctx.stroke(Path(CGRect(x: 0.5, y: 0.5, width: w - 1, height: stock.width * sy - 1)),
                            with: .color(.secondary), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 for p in piece.placements {
-                    let r = CGRect(x: p.y * sx, y: p.x * sy, width: p.length * sx, height: p.width * sy)
-                    ctx.fill(Path(r), with: .color(Color(red: 0.918, green: 0.843, blue: 0.69)))
-                    ctx.stroke(Path(r), with: .color(Color(red: 0.48, green: 0.35, blue: 0.18)), lineWidth: 1)
+                    let shape = Path { path in
+                        path.addLines(p.outline.map { CGPoint(x: $0.y * sx, y: $0.x * sy) })
+                        path.closeSubpath()
+                    }
+                    ctx.fill(shape, with: .color(Color(red: 0.918, green: 0.843, blue: 0.69)))
+                    ctx.stroke(shape, with: .color(Color(red: 0.48, green: 0.35, blue: 0.18)), lineWidth: 1)
+                    let r = p.labelRect { x, y, w, l in CGRect(x: y * sx, y: x * sy, width: l * sx, height: w * sy) }
                     if r.width > 40, r.height > 14 {
                         let size = min(12, max(8, r.height / 3))
                         let two = r.height > 2.4 * size
@@ -213,6 +219,15 @@ struct StockDrawing: View {
         .frame(maxWidth: 800, maxHeight: 260, alignment: .leading)
         .accessibilityElement()
         .accessibilityLabel("Stock \(format(stock.length)) by \(format(stock.width)) with \(piece.placements.count) parts, \(Int((piece.used * 100).rounded())) percent used")
+    }
+}
+
+extension Placement {
+    /// Where the part's name goes: the whole part, or the bigger full-width end of an L, clear of its notch.
+    func labelRect(_ rect: (_ x: Double, _ y: Double, _ width: Double, _ length: Double) -> CGRect) -> CGRect {
+        guard let n = notch else { return rect(x, y, width, length) }
+        let below = rect(x, y, width, length - n.length), beside = rect(x, y, width - n.width, length)
+        return below.width * below.height >= beside.width * beside.height ? below : beside
     }
 }
 
@@ -312,14 +327,22 @@ enum CuttingPlanPDF {
         text("Cut list: \(title)", M, M + 8, size: 16, bold: true)
         text("Kerf \(f(kerf))\(margin > 0 ? ", trim \(f(margin)) on every edge" : "")\(respectGrain ? ", grain along each part's length" : ", parts may turn")",
              M, M + 26, size: 9, color: .darkGray)
-        let cols: [(String, CGFloat, NSTextAlignment)] = [("Qty", 34, .right), ("Part", 200, .left), ("Material", 150, .left),
+        let notched = rows.contains { $0.notch != nil }
+        var cols: [(String, CGFloat, NSTextAlignment)] = [("Qty", 34, .right), ("Part", notched ? 150 : 200, .left), ("Material", notched ? 110 : 136, .left),
                                                           ("T", 70, .right), ("W", 80, .right), ("L", 80, .right), ("Bd ft", 60, .right), ("Band", 60, .right)]
+        if notched { cols.append(("Notch", 76, .right)) }
         var y = M + 50
         func row(_ cells: [String], bold: Bool = false) {
             var x = M
             for (i, c) in cells.enumerated() {
                 let (_, w, a) = cols[i]
-                text(c, a == .right ? x + w - 6 : x, y, size: 9, bold: bold, align: a, maxWidth: w - 6)
+                // a size is never cut short: it gets smaller type instead
+                var size: CGFloat = 9
+                if a == .right {
+                    let full = (c as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 9)]).width
+                    if full > w - 6 { size = max(4, 9 * (w - 6) / full) }
+                }
+                text(c, a == .right ? x + w - 6 : x, y, size: size, bold: bold, align: a, maxWidth: a == .right ? nil : w - 6)
                 x += w
             }
             y += 14
@@ -334,9 +357,12 @@ enum CuttingPlanPDF {
                 begin()
                 y = M + 10
             }
-            row([String(r.qty), r.name, r.material, f(r.t), f(r.w), f(r.l), String(format: "%.2f", r.boardFeet), r.band > 0 ? f(r.band) : ""])
+            let c = CutList.cells(r, units: units)
+            row([c.qty, c.name, c.material, c.t, c.w, c.l, c.boardFeet, c.band] + (notched ? [c.notch] : []))
         }
         y += 10
+        text(CutList.precisionNote(units), M, y, size: 8, color: .darkGray)
+        y += 18
         text("Stock to buy", M, y, size: 12, bold: true)
         y += 16
         if CutList.bandFeet(rows) > 0 {
@@ -352,7 +378,7 @@ enum CuttingPlanPDF {
             text("\(g.material.isEmpty ? "Unnamed material" : g.material) \(f(g.t)): \(what)  (\(Int((avg * 100).rounded()))% used)", M, y)
             y += 14
             for b in lay.tooBig {
-                text("  \(b.name) (\(f(b.length)) × \(f(b.width))) is bigger than the stock", M, y, size: 9, color: .systemRed)
+                text("  \(b.name) (\(f(b.length)) × \(f(b.width))): \(b.reason)", M, y, size: 9, color: .systemRed)
                 y += 13
             }
         }
@@ -379,12 +405,17 @@ enum CuttingPlanPDF {
                 pdf.setLineWidth(0.75)
                 pdf.stroke(CGRect(x: M, y: top, width: L * scale, height: h))
                 for p in piece.placements {
-                    let r = CGRect(x: M + p.y * scale, y: top + p.x * sy, width: p.length * scale, height: p.width * sy)
+                    let outline = CGMutablePath()
+                    outline.addLines(between: p.outline.map { CGPoint(x: M + $0.y * scale, y: top + $0.x * sy) })
+                    outline.closeSubpath()
+                    let r = p.labelRect { x, y, w, l in CGRect(x: M + y * scale, y: top + x * sy, width: l * scale, height: w * sy) }
                     pdf.setFillColor(CGColor(red: 0.918, green: 0.843, blue: 0.69, alpha: 1))
-                    pdf.fill(r)
+                    pdf.addPath(outline)
+                    pdf.fillPath()
                     pdf.setStrokeColor(CGColor(red: 0.48, green: 0.35, blue: 0.18, alpha: 1))
                     pdf.setLineWidth(0.6)
-                    pdf.stroke(r)
+                    pdf.addPath(outline)
+                    pdf.strokePath()
                     let fs = max(5, min(9, r.height / 3))
                     if r.width > 30, r.height > 9 {
                         let two = r.height > 2.6 * fs

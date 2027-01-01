@@ -20,7 +20,7 @@ export class PushPullTool implements Tool {
   shortcut = 'P';
   vcbLabel = 'Distance';
   hint = 'Click a face and move to push or pull it, then click again (or drag and release). Type a distance and press Enter. Double-click a face to repeat the last distance.';
-  private op: { faceId: number; n: THREE.Vector3; start: THREE.Vector3; live: Live; d: number; down: { x: number; y: number }; verts: Set<string> } | null = null;
+  private op: { faceId: number; n: THREE.Vector3; start: THREE.Vector3; live: Live; d: number; down: { x: number; y: number }; verts: Set<string>; endOn?: boolean } | null = null;
   private lastD = 0;
   private lastFace: number | null = null;
 
@@ -44,9 +44,12 @@ export class PushPullTool implements Tool {
     let d: number;
     if (inf.kind === 'endpoint' || inf.kind === 'midpoint' || inf.kind === 'on-edge') {
       d = inf.point.clone().sub(op.start).dot(op.n);
+      op.endOn = false;
       app.showInference(inf);
     } else {
       d = closestParamOnLine(op.start, op.n, e.ray.origin, e.ray.direction);
+      // looking straight along the push direction, pointer movement says nothing about which way
+      op.endOn = Math.abs(op.n.dot(e.ray.direction)) > 0.996 * e.ray.direction.length();
       app.showInference(null);
     }
     this.apply(app, d);
@@ -110,7 +113,7 @@ export class PushPullTool implements Tool {
     if (this.op) {
       const op = this.op;
       const defaultSign = op.n.z < -0.99 ? -1 : 1; // ground faces point down; pull them up
-      const sign = Math.abs(op.d) > 1e-6 ? Math.sign(op.d) : defaultSign;
+      const sign = Math.abs(op.d) > 1e-6 && !op.endOn ? Math.sign(op.d) : defaultSign;
       this.apply(app, sign * v);
       this.finish(app);
       return true;
