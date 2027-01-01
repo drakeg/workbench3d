@@ -26,7 +26,13 @@ jobs:
       - name: Build (arm64)
         run: swift build -c release --arch arm64 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
       - name: Engine tests
-        run: swift test 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+        # each failure with its details first, then the summary
+        shell: bash {0}
+        run: |
+          swift test > test.log 2>&1; result=$?
+          grep -A3 "recorded an issue" test.log | cut -c1-1500 || true
+          tail -60 test.log
+          exit $result
       - name: Build the app bundle
         run: ./build.sh
       - name: Self-test

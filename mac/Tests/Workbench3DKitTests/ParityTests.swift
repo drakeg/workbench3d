@@ -104,7 +104,8 @@ import simd
                 #expect(got == w)
             }
             let csv = CutList.csv(rows, units: c.units).components(separatedBy: "\n")
-            #expect(Array(csv.prefix(c.csv.count)) == c.csv)
+            try #require(csv.count >= c.csv.count)
+            for (got, want) in zip(csv, c.csv) { #expect(got == want) }
         }
     }
 
