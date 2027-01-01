@@ -330,13 +330,13 @@ enum SelfTest {
         _ = plank.mesh.pushPull(plank.mesh.addPolygon([V3(0, 0, 0), V3(24, 0, 0), V3(24, 6, 0), V3(0, 6, 0)])!, -1)
         ae.doc.root.add(plank)
         ae.changed()
-        func step(_ body: () -> Void) {
+        func attachStep(_ body: () -> Void) {
             attachUndo.beginUndoGrouping()
             body()
             attachUndo.endUndoGrouping()
         }
         ae.setTool(.dimension)
-        step {
+        attachStep {
             for p in [V3(0, 0, 1), V3(24, 0, 1), V3(12, -4, 1)] {
                 let pt = ae.camera.project(p).point
                 let ev = ToolEvent(pt: pt, ray: ae.camera.ray(at: pt))
@@ -347,7 +347,7 @@ enum SelfTest {
         check("Dimension ends clicked on corners are attached to them",
               ae.doc.dimensions.count == 1 && ae.doc.dimensions[0].refA?.vertex != nil && ae.doc.dimensions[0].refB?.vertex != nil,
               "\(ae.doc.dimensions)")
-        step {
+        attachStep {
             ae.perform("Stretch") {
                 let m = ae.doc.findGroup(plank.id)!.mesh
                 m.translate(m.verts.filter { $0.value.x > 20 }.map(\.key), by: V3(6, 0, 0))
@@ -356,7 +356,7 @@ enum SelfTest {
         check("An attached dimension follows the part it measures", abs((ae.doc.dimensions.first?.b.first ?? 0) - 30) < 1e-6)
         attachUndo.undo()
         check("Undo puts the part and its dimension back together", abs((ae.doc.dimensions.first?.b.first ?? 0) - 24) < 1e-6)
-        step { ae.perform("Delete") { if let g = ae.doc.findGroup(plank.id) { ae.doc.root.remove(g) } } }
+        attachStep { ae.perform("Delete") { if let g = ae.doc.findGroup(plank.id) { ae.doc.root.remove(g) } } }
         check("A dimension warns when its part is deleted", ae.doc.dimensions.first?.isDetached == true)
         attachUndo.undo()
         check("…and stops warning when the part comes back", ae.doc.dimensions.first?.isDetached == false)
@@ -380,10 +380,10 @@ enum SelfTest {
 
         // an L-shaped part is listed with its notch and drawn in the PDF with its sizes whole
         let lDoc = WBDocument()
-        let corner = lDoc.newGroup("Corner")
-        _ = corner.mesh.pushPull(corner.mesh.addPolygon([V3(0, 0, 0), V3(24, 0, 0), V3(24, 18, 0), V3(12, 18, 0), V3(12, 36, 0), V3(0, 36, 0)])!, -0.75)
-        corner.attributes["material"] = .string("Plywood")
-        lDoc.root.add(corner)
+        let lPart = lDoc.newGroup("Corner")
+        _ = lPart.mesh.pushPull(lPart.mesh.addPolygon([V3(0, 0, 0), V3(24, 0, 0), V3(24, 18, 0), V3(12, 18, 0), V3(12, 36, 0), V3(0, 36, 0)])!, -0.75)
+        lPart.attributes["material"] = .string("Plywood")
+        lDoc.root.add(lPart)
         let lRows = CutList.rows(lDoc), lGroups = CutList.stockGroups(lRows)
         let lLayouts = lGroups.map { CutList.layout($0, kerf: 0.125, margin: 0, respectGrain: true) }
         let lPDF = CuttingPlanPDF.make(title: "Corner", rows: lRows, groups: lGroups, layouts: lLayouts, kerf: 0.125, margin: 0, respectGrain: true, units: lDoc.units)
