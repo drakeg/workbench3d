@@ -41,6 +41,12 @@ enum SampleModel {
             Workbench3DKit.Scene(name: "Overview", camera: .init(position: [-60, -90, 70], target: [24, 12, 15], perspective: true)),
             Workbench3DKit.Scene(name: "Front", camera: .init(position: [24, -140, 18], target: [24, 12, 18], perspective: false), hiddenTags: ["Shop"]),
         ]
+        // a dimension along the front of the top, attached to its corners
+        if let top = doc.root.children.first, let l = top.mesh.findVertex(.zero), let r = top.mesh.findVertex(V3(48, 0, 0)) {
+            doc.dimensions.append(Dimension(id: doc.nextItemId, a: [0, 0, 30], b: [48, 0, 30], offset: [0, -6, 0],
+                                            refA: doc.vertexRef(group: top.id, vertex: l), refB: doc.vertexRef(group: top.id, vertex: r)))
+            doc.nextItemId += 1
+        }
         doc.guides.append(Guide(id: doc.nextItemId, point: [0, -6, 0], dir: [1, 0, 0]))
         doc.nextItemId += 1
         return doc

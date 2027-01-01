@@ -90,19 +90,7 @@ enum SelfTest {
         if !pdf.isEmpty { try? pdf.write(to: URL(fileURLWithPath: "/tmp/Workbench3D-selftest-cutting-plan.pdf")) }
         // pages as pictures, for the CI log preview
         try? FileManager.default.createDirectory(atPath: "/tmp/Workbench3D-pdf", withIntermediateDirectories: true)
-        if let doc = CGPDFDocument(CGDataProvider(data: pdf as CFData)!) {
-            for n in 1...min(2, doc.numberOfPages) {
-                guard let page = doc.page(at: n) else { continue }
-                let r = page.getBoxRect(.mediaBox)
-                guard let ctx = CGContext(data: nil, width: Int(r.width * 1.5), height: Int(r.height * 1.5), bitsPerComponent: 8, bytesPerRow: 0,
-                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
-                ctx.setFillColor(.white)
-                ctx.fill(CGRect(x: 0, y: 0, width: r.width * 1.5, height: r.height * 1.5))
-                ctx.scaleBy(x: 1.5, y: 1.5)
-                ctx.drawPDFPage(page)
-                if let img = ctx.makeImage() { Snapshot.writePNG(img, to: "/tmp/Workbench3D-pdf/pdf-page\(n).png") }
-            }
-        }
+        savePages(pdf, as: "pdf")
 
         // SketchUp import through JavaScriptCore (CI passes the repo's sample file)
         if let path = ProcessInfo.processInfo.environment["APP_SKP_FIXTURE"], !path.isEmpty {
@@ -391,7 +379,7 @@ enum SelfTest {
         let lCells = lRows.first.map { CutList.cells($0, units: lDoc.units) }
         check("the cutting plan prints an L-shaped part's sizes and notch in full",
               lCells?.notch.isEmpty == false && [lCells!.w, lCells!.l, lCells!.notch].allSatisfy { lText.contains($0) }, lText)
-        try? lPDF.write(to: URL(fileURLWithPath: "/tmp/Workbench3D-selftest-corner-plan.pdf"))
+        savePages(lPDF, as: "corner")
 
         // Section math clips both segments and triangles without modifying source geometry.
         if let clip = SectionClip(point: [0, 0, 0], normal: [1, 0, 0]) {
@@ -461,6 +449,23 @@ enum SelfTest {
             check("Metal draws the model offscreen", r.image(editor: e, size: CGSize(width: 320, height: 200)) != nil)
         } else {
             check("Metal draws the model offscreen", false, "no Metal device")
+        }
+    }
+
+    /// The first two pages as pictures, for the CI log preview.
+    private static func savePages(_ pdf: Data, as name: String) {
+        if let doc = CGPDFDocument(CGDataProvider(data: pdf as CFData)!) {
+            for n in 1...min(2, doc.numberOfPages) {
+                guard let page = doc.page(at: n) else { continue }
+                let r = page.getBoxRect(.mediaBox)
+                guard let ctx = CGContext(data: nil, width: Int(r.width * 1.5), height: Int(r.height * 1.5), bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+                ctx.setFillColor(.white)
+                ctx.fill(CGRect(x: 0, y: 0, width: r.width * 1.5, height: r.height * 1.5))
+                ctx.scaleBy(x: 1.5, y: 1.5)
+                ctx.drawPDFPage(page)
+                if let img = ctx.makeImage() { Snapshot.writePNG(img, to: "/tmp/Workbench3D-pdf/\(name)-page\(n).png") }
+            }
         }
     }
 
