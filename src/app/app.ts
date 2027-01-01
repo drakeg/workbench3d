@@ -1,11 +1,12 @@
 import { dimensionText } from '../core/document';
 import * as THREE from 'three';
 import { Group, WorkbenchDocument } from '../core/document';
+import { closestParamOnLine } from '../core/geom';
 import { formatLength } from '../core/units';
 import { Tool, ToolEvent } from '../tools/tool';
-import { Navigation } from './navigation';
+import { Navigation, pressedButton } from './navigation';
 import { Inference, InferOptions, infer } from './inference';
-import { Viewport, isHidden, setHiddenTags } from './viewport';
+import { Viewport, isHidden, setHiddenTags, setIsolatedOut } from './viewport';
 import { store } from './platform';
 import { SHORTCUTS_KEY, Shortcuts } from './shortcuts';
 
@@ -34,7 +35,17 @@ export interface Selection {
   groups: Set<number>;
 }
 
-type AppEvent = 'selection' | 'tool' | 'context' | 'change' | 'vcb' | 'hint' | 'commands' | 'rename' | 'settings';
+type AppEvent = 'selection' | 'tool' | 'context' | 'change' | 'vcb' | 'hint' | 'commands' | 'rename' | 'settings' | 'mode';
+
+/** A plane to draw on that isn't the ground or a face (world space). u, v and n are square to each other. */
+export interface DrawPlane {
+  origin: THREE.Vector3;
+  u: THREE.Vector3;
+  v: THREE.Vector3;
+  n: THREE.Vector3;
+}
+/** Tools that draw on the drawing plane when one is set. */
+const PLANE_TOOLS = new Set(['line', 'arc', 'arc3', 'rect', 'circle', 'polygon']);
 
 export { isMac } from './os';
 import { isMac, os } from './os';
@@ -82,6 +93,7 @@ export class App {
     container.append(this.marker, this.markerLabel);
 
     this.doc.onChange(() => {
+      this.checkIsolation();
       this.syncComponents();
       // syncing can move geometry in other copies after the change was committed
       this.doc.refreshDimensions();
@@ -111,6 +123,9 @@ export class App {
   }
 
   enterGroup(id: number): void {
+    const g = this.doc.findGroup(id);
+    const lock = g && this.doc.lockOn(g, false);
+    if (lock) return this.sayLocked(lock);
     this.contextId = id;
     this.clearSelection();
     this.refresh();
@@ -147,29 +162,114 @@ export class App {
     return [...this.selection.groups].map((id) => this.doc.findGroup(id)).filter((g): g is Group => !!g);
   }
 
+  /** Tell the user why something can't be changed. */
+  sayLocked(tag: string): void {
+    this.toast(`${tag} is locked. Unlock it in the Tags panel to change its parts.`);
+  }
+
+  /** Visible: not hidden, on a visible tag, and not left out by Isolate. */
+  isShown(g: Group): boolean {
+    return this.doc.isGroupShown(g) && !this.isolation?.hidden.has(g.id);
+  }
+
+  // ---------- isolate ----------
+
+  /** What Isolate put out of sight: whole parts, and the loose geometry (`shells`) of the groups around the isolated ones. */
+  private isolation: { hidden: Set<number>; shells: Map<number, number> } | null = null;
+
+  get isolated(): boolean {
+    return !!this.isolation;
+  }
+
+  /** Show only these parts until called with null. A way of looking: not saved, and not an undo step. */
+  isolate(ids: Iterable<number> | null): void {
+    const keep = new Set<number>();
+    const shells = new Map<number, number>();
+    for (const id of ids ?? []) {
+      const g = this.doc.findGroup(id);
+      if (!g || g === this.doc.root) continue;
+      for (const d of g.walk()) keep.add(d.id);
+      for (let p = g.parent; p; p = p.parent) shells.set(p.id, p.mesh.nextId);
+    }
+    if (!keep.size && !this.isolation) return;
+    for (const id of keep) shells.delete(id);
+    const hidden = new Set([...this.doc.root.walk()].map((g) => g.id).filter((id) => !keep.has(id) && !shells.has(id)));
+    this.isolation = keep.size ? { hidden, shells } : null;
+    setIsolatedOut(new Set(this.isolation ? [...hidden, ...shells.keys()] : []));
+    this.pruneSelection();
+    this.refresh();
+    this.emit('mode');
+    this.emit('selection');
+  }
+
+  /** Drawing into geometry that isolation hides would be invisible work, so show everything again. */
+  private checkIsolation(): void {
+    if (!this.isolation) return;
+    for (const [id, was] of this.isolation.shells) {
+      if (this.doc.findGroup(id)?.mesh.nextId === was) continue;
+      this.isolate(null);
+      this.toast('Showing everything again, because you changed something outside the isolated parts.');
+      return;
+    }
+  }
+
+  // ---------- drawing plane ----------
+
+  drawPlane: DrawPlane | null = null;
+
+  /** Draw on this plane (null: back to the ground and faces). Not saved with the model. */
+  setDrawPlane(p: { origin: THREE.Vector3; n: THREE.Vector3; u: THREE.Vector3 } | null): void {
+    if (p) {
+      const n = p.n.clone().normalize();
+      const u = p.u.clone().addScaledVector(n, -p.u.dot(n)).normalize();
+      this.drawPlane = { origin: p.origin.clone(), n, u, v: n.clone().cross(u) };
+    } else this.drawPlane = null;
+    this.vp.showPlane(this.drawPlane, this.sectionSize());
+    this.emit('mode');
+  }
+
+  /** Forget ways of looking and drawing that belong to the model being closed. */
+  resetModes(): void {
+    this.isolate(null);
+    this.setDrawPlane(null);
+  }
+
   setSelection(sel: { faces?: Iterable<number>; edges?: Iterable<string>; groups?: Iterable<number>; items?: Iterable<number> }): void {
     this.selection = {
       faces: new Set(sel.faces ?? []),
       edges: new Set(sel.edges ?? []),
-      groups: new Set(sel.groups ?? []),
+      // parts on a locked tag can't be selected, so nothing that works on the selection can change them
+      groups: new Set([...(sel.groups ?? [])].filter((id) => {
+        const g = this.doc.findGroup(id);
+        return g && !this.doc.lockOn(g);
+      })),
     };
-    this.selectedItems = new Set(sel.items ?? []);
+    const locked = new Set([...this.doc.dimensions, ...this.doc.notes].filter((x) => this.doc.isTagLocked(x.tag)).map((x) => x.id));
+    this.selectedItems = new Set([...(sel.items ?? [])].filter((id) => !locked.has(id)));
     this.refresh();
     this.emit('selection');
   }
 
   private pruneSelection(): void {
+    const was = this.contextId;
     if (!this.doc.findGroup(this.contextId)) this.contextId = 0;
+    // a group that was just locked can't stay open for editing
+    while (this.context.parent && this.doc.lockOn(this.context, false)) this.contextId = this.context.parent.id;
     const ctx = this.context;
+    if (was !== this.contextId) {
+      this.selection = { faces: new Set(), edges: new Set(), groups: new Set() };
+      this.emit('context');
+    }
     const edges = ctx.mesh.allEdges();
     for (const id of [...this.selection.faces]) if (!ctx.mesh.faces.has(id)) this.selection.faces.delete(id);
     for (const k of [...this.selection.edges]) if (!edges.has(k)) this.selection.edges.delete(k);
     // a group hidden directly, by its tag or by a scene switch can't stay selected, or edits would hit invisible parts
     for (const id of [...this.selection.groups]) {
       const g = ctx.children.find((c) => c.id === id);
-      if (!g || !this.doc.isGroupShown(g)) this.selection.groups.delete(id);
+      if (!g || !this.isShown(g) || this.doc.lockOn(g)) this.selection.groups.delete(id);
     }
     const items = new Set([...this.doc.guides, ...this.doc.dimensions, ...this.doc.sections, ...this.doc.notes].map((x) => x.id));
+    for (const x of [...this.doc.dimensions, ...this.doc.notes]) if (this.doc.isTagLocked(x.tag)) items.delete(x.id);
     for (const id of [...this.selectedItems]) if (!items.has(id)) this.selectedItems.delete(id);
   }
 
@@ -246,6 +346,7 @@ export class App {
   /** Nearest edge of the active context within a few pixels of the cursor. */
   pickEdge(x: number, y: number, px = 6): string | null {
     const ctx = this.context;
+    if (isHidden(ctx)) return null;
     const m = ctx.worldMatrix();
     let best: { d: number; key: string } | null = null;
     const ray = this.vp.ray(x, y);
@@ -261,8 +362,11 @@ export class App {
       const AB = new THREE.Vector2(sb.x, sb.y).sub(A);
       const t = Math.max(0, Math.min(1, new THREE.Vector2(x, y).sub(A).dot(AB) / Math.max(AB.lengthSq(), 1e-9)));
       const d = A.clone().add(AB.clone().multiplyScalar(t)).distanceTo(new THREE.Vector2(x, y));
-      const mid = wa.clone().lerp(wb, t);
-      if (d < px && (!best || d < best.d) && mid.distanceTo(ray.origin) <= maxDepth) best = { d, key };
+      if (d >= px || (best && d >= best.d)) continue;
+      // the point on the edge under the cursor; halfway along it on screen is not halfway in space
+      const dir = wb.clone().sub(wa);
+      const near = wa.clone().addScaledVector(dir, Math.max(0, Math.min(1, closestParamOnLine(wa, dir, ray.origin, ray.direction))));
+      if (near.distanceTo(ray.origin) <= maxDepth) best = { d, key };
     }
     return best?.key ?? null;
   }
@@ -294,6 +398,12 @@ export class App {
   infer(e: { x: number; y: number }, opts: InferOptions = {}): Inference {
     const o: InferOptions = { ...opts, guides: this.guideList() };
     if (this.shiftLock && o.from && !o.lockAxis && !o.lockDir) o.lockDir = this.shiftLock;
+    const dp = this.drawPlane;
+    if (dp && this.tool && PLANE_TOOLS.has(this.tool.id)) {
+      // an axis or Shift lock deliberately leaves the plane; everything else stays on it
+      if (!o.plane && !(o.from && (o.lockAxis || o.lockDir))) o.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(dp.n, o.from ?? dp.origin);
+      if (o.plane && Math.abs(o.plane.normal.dot(dp.n)) > 0.9999) o.planeAxes = [dp.u, dp.v];
+    }
     const r = infer(e.x, e.y, this.doc.root, this.vp, o);
     this.lastInference = r;
     this.lastInferenceFrom = o.from ?? null;
@@ -498,7 +608,7 @@ export class App {
     const r = this.vp.dom.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    return { x, y, ray: this.vp.ray(x, y), button: e.button, shift: e.shiftKey, copy: e.ctrlKey || e.altKey, native: e };
+    return { x, y, ray: this.vp.ray(x, y), button: e.button, shift: e.shiftKey, copy: isMac ? e.altKey : e.ctrlKey || e.altKey, native: e };
   }
 
   private bindInput(): void {
@@ -510,7 +620,7 @@ export class App {
       const mode = this.nav.wantsPointer(e, this.tool?.navigation ?? null);
       if (mode) {
         this.navActive = true;
-        this.navDown = { x: e.clientX, y: e.clientY, button: e.button };
+        this.navDown = { x: e.clientX, y: e.clientY, button: pressedButton(e) };
         this.nav.start(mode, te.x, te.y);
         return;
       }
@@ -539,7 +649,7 @@ export class App {
       if (e.button === 0) this.tool?.pointerUp?.(this.toolEvent(e), this);
     });
     dom.addEventListener('dblclick', (e) => {
-      if (e.altKey) return;
+      if (e.altKey || pressedButton(e) !== 0) return;
       this.tool?.doubleClick?.(this.toolEvent(e), this);
     });
     dom.addEventListener('pointerleave', () => this.showInference(null));
@@ -613,6 +723,8 @@ export class App {
     // A bare modifier press (e.g. tapping Ctrl/Option to toggle copy) goes to the tool.
     if (['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) {
       if (e.repeat) return;
+      // on a Mac, Control is half of a Control-click, not a way to toggle Copy (that is Option)
+      if (isMac && e.key === 'Control') return;
       if (e.key === 'Shift') this.startShiftLock();
       this.tool?.keyDown?.(e, this);
       return;
@@ -732,6 +844,7 @@ export class App {
     const sc = this.doc.scenes[index];
     if (!sc) return;
     this.activeScene = index;
+    this.isolate(null);
     for (const t of this.doc.tags) t.visible = !sc.hiddenTags.includes(t.name);
     for (const s of this.doc.sections) s.active = s.id === sc.activeSection;
     this.pruneSelection();

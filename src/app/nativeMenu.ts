@@ -100,7 +100,7 @@ export function buildMenuSpec(app: Pick<App, 'commands' | 'tools'>, toolMenus: R
     { title: 'File', items: file },
     { title: 'Edit', items: cmdNodes('Edit') },
     { title: 'View', items: [...cmdNodes('View'), { type: 'separator' }, { type: 'predefined', item: 'Fullscreen', text: 'Enter Full Screen' }] },
-    { title: 'Draw', items: toolNodes('Draw') },
+    { title: 'Draw', items: [...toolNodes('Draw'), ...(byMenu.has('Draw') ? [{ type: 'separator' } as MenuNode, ...cmdNodes('Draw')] : [])] },
     { title: 'Tools', items: [...toolNodes('Tools'), ...extraTools, ...(byMenu.has('Tools') ? [{ type: 'separator' } as MenuNode, ...cmdNodes('Tools')] : [])] },
     ...(byMenu.has('Add-ons') ? [{ title: 'Add-ons', items: cmdNodes('Add-ons') }] : []),
     {

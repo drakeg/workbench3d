@@ -1614,5 +1614,192 @@ const keptWork = await page.evaluate(() => localStorage.getItem('workbench3d.aut
 check('an autosave this version can\'t open is kept while new work autosaves', keptWork === future, keptWork);
 await page.evaluate(() => { window.workbench.doc.dirty = false; localStorage.removeItem('workbench3d.autosave.unreadable'); localStorage.removeItem('workbench3d.autosave'); });
 
+// ---- Sprint 12: editing ergonomics, shaping, locks, isolate, drawing plane and Outliner moves
+const wb = (fn, arg) => page.evaluate(fn, arg);
+const toScreen = async (p) => {
+  const [x, y] = await wb((w) => { const { vp } = window.workbench; const s = vp.project(new vp.target.constructor(...w)); return [s.x, s.y]; }, p);
+  const b = await canvas2.boundingBox();
+  return [b.x + x, b.y + y];
+};
+const canvas2 = await page.$('canvas.viewport-canvas');
+const glide = async (p) => { const [x, y] = await toScreen(p); await page.mouse.move(x - 5, y - 5); await page.mouse.move(x, y, { steps: 4 }); await page.waitForTimeout(60); return [x, y]; };
+const tap = async (p, opts) => { const [x, y] = await glide(p); await page.mouse.click(x, y, opts); await page.waitForTimeout(60); };
+const enter = async (text) => { await page.keyboard.type(text); await page.keyboard.press('Enter'); await page.waitForTimeout(60); };
+const runCmd = async (id) => { await page.waitForTimeout(170); await wb((c) => window.workbench.runCommand(c), id); };
+/** Boxes as groups: [name, x, y, z, w, d, h]. */
+const scene12 = (boxes) => wb((list) => {
+  const app = window.workbench;
+  const V = app.vp.target.constructor;
+  app.doc.clear();
+  app.resetModes();
+  app.setTool('select');
+  for (const [name, x, y, z, w, d, h] of list) {
+    const g = app.doc.newGroup(name);
+    const f = g.mesh.addPolygon([[0, 0], [w, 0], [w, d], [0, d]].map(([a, b]) => new V(a, b, 0)));
+    g.mesh.pushPull(f.id, -h);
+    g.matrix.makeTranslation(x, y, z);
+    app.doc.root.add(g);
+  }
+  app.doc.load(app.doc.serialize());
+  app.clearSelection();
+  app.vp.setStandardView('iso', app.modelBounds());
+}, boxes);
+const rootMesh = () => wb(() => { const m = window.workbench.doc.root.mesh; return { faces: m.faces.size, verts: [...m.verts.values()].map((v) => v.toArray()), lines: m.lines.size }; });
+const label12 = () => wb(() => window.workbench.doc.undoLabel());
+
+// drag to draw, in one stroke
+await scene12([]);
+await wb(() => window.workbench.vp.lookAt(new window.workbench.vp.target.constructor(20, -40, 60), new window.workbench.vp.target.constructor(20, 10, 0)));
+const drag12 = async (a, b) => { await glide(a); await page.mouse.down(); await glide(b); await page.mouse.up(); await page.waitForTimeout(60); };
+await wb(() => window.workbench.setTool('rect'));
+await drag12([0, 0, 0], [20, 12, 0]);
+const dragged = await rootMesh();
+check('dragging with Rectangle draws one', dragged.faces === 1 && (await label12()) === 'Rectangle', { faces: dragged.faces });
+await wb(() => window.workbench.setTool('circle'));
+await drag12([34, 6, 0], [39, 6, 0]);
+await wb(() => window.workbench.setTool('line'));
+await drag12([0, -8, 0], [20, -8, 0]);
+const strokes = await rootMesh();
+await glide([30, -14, 0]);
+check('dragging draws a circle, and a line that does not carry on', strokes.faces === 2 && strokes.lines === 1 && (await wb(() => window.workbench.tool.points.length)) === 0, { faces: strokes.faces, lines: strokes.lines });
+
+// fillet and chamfer with the mouse, retyping, and a size that doesn't fit
+await scene12([]);
+await wb(() => {
+  const app = window.workbench;
+  const V = app.vp.target.constructor;
+  const f = app.doc.root.mesh.addPolygon([[0, 0, 0], [20, 0, 0], [20, 20, 0], [0, 20, 0]].map((p) => new V(...p)));
+  app.doc.root.mesh.pushPull(f.id, -4);
+  app.doc.load(app.doc.serialize());
+  app.vp.setStandardView('iso', app.modelBounds());
+  app.setTool('select');
+});
+await tap([13, 0, 4]);
+check('an edge running away from the camera can be clicked anywhere along it', (await wb(() => window.workbench.selection.edges.size)) === 1);
+await tap([10, 12, 4]);
+await wb(() => window.workbench.setTool('fillet'));
+await enter('4s');
+await tap([10, 12, 4]);
+await enter('9');
+const tooDeep = await wb(() => [...document.querySelectorAll('.toast.error')].some((t) => t.textContent.includes('doesn’t fit')));
+check('a radius that does not fit is explained and changes nothing', tooDeep && (await rootMesh()).faces === 6);
+await enter('1');
+const roundTop = (await rootMesh()).faces;
+await enter('2');
+const again12 = await rootMesh();
+check('a selected face rounds all its edges, and retyping changes the radius', roundTop === 6 + 16 && again12.faces === 22 && again12.verts.some((v) => Math.abs(v[0] - 2) < 1e-6 && Math.abs(v[1] - 2) < 1e-6 && v[2] === 4) && (await wb(() => window.workbench.doc.undoStack.length)) === 1, { roundTop, faces: again12.faces });
+if (process.argv[3]) await page.screenshot({ path: `${out}/fillet.png` });
+await page.keyboard.press('Control+z');
+check('one undo takes the whole fillet back', (await rootMesh()).faces === 6);
+
+// taper, divide and subdivide through their dialogs
+await wb(() => window.workbench.setTool('select'));
+await tap([10, 12, 4]);
+await runCmd('tools.taper');
+await page.waitForSelector('.modal form');
+await page.locator('.modal form input').nth(0).fill('2');
+await page.locator('.modal form input').nth(1).fill('3');
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(80);
+const tapered = await rootMesh();
+check('Taper narrows the end from a measured length back', tapered.faces === 10 && tapered.verts.some((v) => v.join() === '2,2,4') && tapered.verts.some((v) => v.join() === '0,0,1'), { faces: tapered.faces });
+await runCmd('edit.undo');
+await wb(() => { const a = window.workbench; const f = [...a.doc.root.mesh.faces.values()].find((x) => a.doc.root.mesh.normal(x).z > 0.9); a.setSelection({ faces: [f.id] }); });
+await runCmd('tools.subdivide');
+await page.waitForSelector('.modal form');
+await page.locator('.modal form input').nth(0).fill('4');
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(80);
+check('Subdivide makes a 4 × 2 grid as one step', (await rootMesh()).faces === 5 + 8 && (await label12()) === 'Subdivide');
+
+// a plane that is neither ground nor face
+await scene12([]);
+await wb(() => { const V = window.workbench.vp.target.constructor; window.workbench.vp.lookAt(new V(10, -50, 50), new V(10, 5, 3)); });
+await page.click('.toolbar .tool-btn[aria-label="Drawing Plane"]');
+await tap([0, 0, 0]);
+await tap([20, 0, 0]);
+await enter('30');
+check('a drawing plane tilted 30° is set and shown', (await wb(() => Math.abs(window.workbench.drawPlane.n.z - Math.cos(Math.PI / 6)) < 1e-9)) && (await page.locator('.mode-chip').count()) === 1);
+await tap([2, 0, 0]);
+await glide([12, 5 * Math.cos(Math.PI / 6), 2.5]);
+await enter('10,8');
+const sloped = await rootMesh();
+check('a rectangle on it is true size on the slope', sloped.faces === 1 && Math.abs(Math.max(...sloped.verts.map((v) => v[2])) - 4) < 1e-3 && Math.abs(Math.max(...sloped.verts.map((v) => v[1])) - 8 * Math.cos(Math.PI / 6)) < 1e-3, sloped.verts);
+if (process.argv[3]) await page.screenshot({ path: `${out}/drawing-plane.png` });
+await page.click('.mode-chip button');
+check('Clear Plane goes back to the ground', await wb(() => window.workbench.drawPlane === null));
+
+// locked tags
+const row12 = (name) => page.locator('.outliner .ol-item', { hasText: name });
+await scene12([['Left', 0, 0, 0, 10, 10, 4], ['Right', 30, 0, 0, 10, 10, 4], ['Case', 60, 0, 0, 10, 10, 4]]);
+await wb(() => { const d = window.workbench.doc; d.transact('Tag', () => { d.tags.push({ name: 'Frame', visible: true }); d.root.children[0].tag = 'Frame'; }); });
+await page.locator('.panel summary', { hasText: 'Tags' }).click();
+await page.click('.tags .lock');
+await tap([5, 5, 4]);
+const lockSays = await wb(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Frame is locked')));
+const lockedText = await wb(() => window.workbench.doc.serialize());
+await wb(() => window.workbench.setTool('eraser'));
+await tap([5, 5, 4]);
+await wb(() => window.workbench.setTool('paint'));
+await tap([5, 5, 4]);
+await wb(() => window.workbench.setTool('select'));
+await runCmd('edit.selectAll');
+const allButLocked = await wb(() => window.workbench.selection.groups.size);
+check('a locked part can\'t be picked, erased or painted, and says why', lockSays && allButLocked === 2 && (await wb(() => window.workbench.doc.serialize())) === lockedText, { lockSays, allButLocked });
+if (process.argv[3]) await page.screenshot({ path: `${out}/locked-tag.png` });
+await page.click('.tags .lock');
+await tap([5, 5, 4]);
+check('unlocking makes it editable again', (await wb(() => window.workbench.selection.groups.size)) === 1);
+await page.locator('.panel summary', { hasText: 'Tags' }).click();
+
+// isolate
+await tap([35, 5, 4]);
+await page.keyboard.press('Shift+I');
+await page.waitForTimeout(80);
+const alone = await wb(() => { const b = window.workbench.modelBounds(); return [b.min.x, b.max.x]; });
+await runCmd('edit.selectAll');
+check('Isolate shows and selects only the chosen part', alone.join() === '30,40' && (await wb(() => window.workbench.selection.groups.size)) === 1 && (await wb(() => window.workbench.doc.undoStack.length)) === 3, { alone });
+await wb(() => window.workbench.setTool('rect'));
+await tap([33, -8, 0]);
+await glide([37, -5, 0]);
+await enter('4,3');
+check('drawing outside the isolated part shows everything again', (await wb(() => !window.workbench.isolated)) && (await page.locator('.mode-chip').count()) === 0 && (await rootMesh()).faces === 1);
+
+// Outliner: move two parts at once, by mouse and by command, without moving them in the model
+await scene12([['Left', 0, 0, 0, 10, 10, 4], ['Right', 30, 0, 0, 10, 10, 4], ['Case', 60, 0, 0, 10, 10, 4]]);
+await wb(() => { const d = window.workbench.doc; d.root.children[2].matrix.multiply(d.root.children[2].matrix.clone().makeRotationZ(0.5)); });
+const placed = () => wb(() => Object.fromEntries([...window.workbench.doc.root.walk()].slice(1).map((g) => [g.name, { in: g.parent.name, at: g.worldMatrix().toArray().map((v) => +v.toFixed(6)) }])));
+const was12 = await placed();
+await row12('Left').click();
+await row12('Right').click({ modifiers: ['Control'] });
+await row12('Right').dragTo(row12('Case'));
+await page.waitForTimeout(80);
+const now12 = await placed();
+check('dragging two selected parts into a turned group keeps both where they were', now12.Left.in === 'Case' && now12.Right.in === 'Case' && ['Left', 'Right'].every((n) => now12[n].at.every((v, i) => Math.abs(v - was12[n].at[i]) < 1e-5)) && (await wb(() => window.workbench.doc.undoStack.length)) === 1, now12);
+await runCmd('edit.moveTo');
+await page.waitForSelector('.modal form');
+await page.locator('.modal form select').selectOption({ label: 'Top level of the model' });
+await page.click('.modal-footer button.primary');
+await page.waitForTimeout(80);
+const back12 = await placed();
+check('Move to Group… does the same from the keyboard', back12.Left.in === 'Model' && back12.Right.in === 'Model' && back12.Left.at.every((v, i) => Math.abs(v - was12.Left.at[i]) < 1e-5));
+
+// shortcut presets and files
+await runCmd('help.shortcuts');
+await page.locator('.shortcuts-sets select').selectOption('left');
+check('a preset changes the keys in one go', (await wb(() => window.workbench.tools.get('move').shortcut)) === 'W');
+await page.click('.shortcuts-undo');
+check('and can be undone', (await wb(() => window.workbench.tools.get('move').shortcut)) === 'M');
+const keyFile = JSON.stringify({ format: 'workbench3d-shortcuts', version: 1, shortcuts: { 'tool:move': 'L', 'tool:rect': 'Escape', 'tool:nothing': 'K', 'tool:circle': 'Y' } });
+await wb((text) => { window.showOpenFilePicker = async () => [{ name: 'keys.json', getFile: async () => new File([text], 'keys.json') }]; }, keyFile);
+await page.click('.shortcuts-import');
+await page.waitForSelector('.shortcuts-summary li');
+const imported12 = await wb(() => ({ keys: ['move', 'circle', 'rect', 'line'].map((t) => window.workbench.tools.get(t).shortcut ?? null), said: [...document.querySelectorAll('.shortcuts-summary li')].map((l) => l.textContent) }));
+check('an imported file is used where it can be, and the rest is listed', imported12.keys.join() === 'L,Y,R,' && imported12.said.length === 3, imported12);
+if (process.argv[3]) await page.screenshot({ path: `${out}/shortcut-presets.png` });
+await page.click('.shortcuts-reset-all');
+await page.keyboard.press('Escape');
+await wb(() => { window.workbench.doc.dirty = false; localStorage.removeItem('workbench3d.autosave'); });
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();

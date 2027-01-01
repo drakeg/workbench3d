@@ -66,6 +66,9 @@ function part(v: unknown, c: Context, what = 'id'): Group {
   const id = typeof v === 'string' && v.startsWith('$') ? c.names.get(v.slice(1)) : v;
   const g = typeof id === 'number' ? c.doc.findGroup(id) : undefined;
   if (!g || g === c.doc.root) return refuse(`${what}: there is no part ${JSON.stringify(v)}`);
+  // every operation changes the part it names, so a locked one is refused whatever is asked
+  const lock = c.doc.lockOn(g, what !== 'parent');
+  if (lock) return refuse(`${g.name} is on the locked tag ${lock}; it can only be changed after unlocking the tag in the app`);
   return g;
 }
 const parent = (v: unknown, c: Context): Group => (v === undefined || v === 0 ? c.doc.root : part(v, c, 'parent'));

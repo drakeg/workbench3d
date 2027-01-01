@@ -108,6 +108,8 @@ const CASES = [
   { id: 'pushpull', from: 'box', start: async () => { await click([10, 10, 4]); await hover([10, 10, 9]); }, finish: () => type('6'), undo: 'Push/Pull' },
   { id: 'followme', from: 'path', start: async () => { await click([1, 0, 4]); await hover([22, 30, 0]); }, finish: () => click([22, 30, 0]), undo: 'Follow Me' },
   { id: 'offset', from: 'box', start: async () => { await click([10, 0.5, 4]); await hover([10, 6, 4]); }, finish: () => type('2'), undo: 'Offset' },
+  { id: 'fillet', from: 'box', start: async () => { await click([10, 0, 4]); await hover([10, 3, 4]); }, finish: () => type('3'), undo: 'Fillet' },
+  { id: 'chamfer', from: 'box', start: async () => { await click([10, 0, 4]); await hover([10, 3, 4]); }, finish: () => type('2'), undo: 'Chamfer' },
   { id: 'move', from: 'part', before: selectPart, start: async () => { await click([0, 0, 0]); await hover([12, 0, 0]); }, finish: () => type('15'), undo: 'Move' },
   { id: 'rotate', from: 'part', before: selectPart, start: async () => { await click([0, 0, 0]); await click([10, 0, 0]); await hover([0, 10, 0]); }, finish: () => type('90'), undo: 'Rotate' },
   { id: 'scale', from: 'part', before: selectPart, start: async () => { await click([20, 10, 2]); await hover([26, 10, 2]); }, finish: () => type('30"'), undo: 'Scale' },
@@ -237,7 +239,7 @@ async function pick(id) {
 
 const known = await page.evaluate(() => [...window.workbench.tools.keys()]);
 const covered = new Set([...CASES.map((c) => c.id), ...CAMERA]);
-const DIALOG_TOOLS = new Set(['lumber', 'steel', 'cutlist', 'cabinet-builder']); // open a dialog; smoke.mjs covers them
+const DIALOG_TOOLS = new Set(['lumber', 'steel', 'cutlist', 'cabinet-builder', 'plane']); // open a dialog, or don't change the model; smoke.mjs covers them
 check('every tool has a case here', known.every((id) => covered.has(id) || DIALOG_TOOLS.has(id)), known.filter((id) => !covered.has(id)));
 
 for (const c of CASES) {

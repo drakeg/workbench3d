@@ -105,6 +105,24 @@ const groupCenter = (page) =>
   await page.mouse.wheel(0, 120);
   const after2 = await page.evaluate(() => window.workbench.vp.persp.position.distanceTo(window.workbench.vp.target));
   check('mac: two-finger scroll pans (distance unchanged)', Math.abs(before - after2) < 1e-6, { before, after2 });
+  // Control-click is a right-click: it opens the menu and never reaches the tool
+  await page.evaluate(() => { const a = window.workbench; a.vp.setStandardView('iso', a.modelBounds()); a.clearSelection(); a.setTool('move'); });
+  const steps = () => page.evaluate(() => window.workbench.doc.undoStack.length);
+  const stepsBefore = await steps();
+  const [gx, gy] = await groupCenter(page);
+  await page.mouse.move(gx, gy);
+  await page.keyboard.down('Control');
+  await page.mouse.down();
+  await page.mouse.up();
+  const ctl = await page.evaluate(() => ({ menu: !!document.querySelector('.context-menu'), copy: window.workbench.tool.copy, busy: !!window.workbench.tool.op }));
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  const camBefore = await page.evaluate(() => window.workbench.vp.persp.position.toArray().join());
+  await page.mouse.move(gx + 60, gy + 30, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  const camAfter = await page.evaluate(() => window.workbench.vp.persp.position.toArray().join());
+  check('mac: Control-click opens the menu; Control-drag pans', ctl.menu && !ctl.copy && !ctl.busy && camBefore !== camAfter && (await steps()) === stepsBefore, ctl);
   check('mac: no page errors', errors.length === 0, errors);
   await page.close();
 }

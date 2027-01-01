@@ -106,7 +106,7 @@ export class ArcTool implements Tool {
     if (!this.a) {
       const inf = app.infer(e);
       this.a = inf.point.clone();
-      this.n = planeFromInference(inf, this.lock);
+      this.n = planeFromInference(inf, this.lock, app);
       return;
     }
     if (!this.b) {
@@ -223,7 +223,7 @@ export class Arc3Tool implements Tool {
 
   pointerDown(e: ToolEvent, app: App): void {
     const inf = this.inferNext(e, app);
-    if (!this.a) this.n = planeFromInference(inf, this.lock);
+    if (!this.a) this.n = planeFromInference(inf, this.lock, app);
     this.addPoint(inf.point.clone(), app);
   }
 

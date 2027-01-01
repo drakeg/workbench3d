@@ -102,6 +102,8 @@ export interface Tag {
   name: string;
   visible: boolean;
   color?: string;
+  /** Parts with this tag can be seen and snapped to but not changed. Left out when off, so older versions can open the file. */
+  locked?: true;
 }
 export interface Scene {
   name: string;
@@ -457,6 +459,7 @@ export class WorkbenchDocument {
       return d;
     });
     const nextTags = j.tags ? structuredClone(j.tags) : [];
+    if (Array.isArray(nextTags)) for (const t of nextTags) if (t?.locked !== undefined && t.locked !== true) delete t.locked;
     const nextScenes = j.scenes ? structuredClone(j.scenes) : [];
     const nextSections = j.sections ? structuredClone(j.sections) : [];
     const nextComponents = j.components ? structuredClone(j.components) : [];
@@ -733,6 +736,29 @@ export class WorkbenchDocument {
   isGroupShown(g: Group): boolean {
     for (let p: Group | null = g; p; p = p.parent) if (p.hidden || !this.isTagVisible(p.tag)) return false;
     return true;
+  }
+
+  isTagLocked(tag: string | undefined): boolean {
+    return !!tag && !!this.tags.find((t) => t.name === tag)?.locked;
+  }
+
+  /**
+   * The locked tag that keeps this part from being changed, or null. A lock reaches everything inside
+   * the tagged part; with `inside`, a part that holds a locked one counts too, because moving or
+   * deleting it would take the locked part along.
+   */
+  lockOn(g: Group, inside = true): string | null {
+    if (!this.tags.some((t) => t.locked)) return null;
+    for (let p: Group | null = g; p; p = p.parent) if (this.isTagLocked(p.tag)) return p.tag;
+    if (inside) for (const d of g.walk()) if (this.isTagLocked(d.tag)) return d.tag;
+    return null;
+  }
+
+  /** Lock or unlock a tag. Call inside a transaction. */
+  setTagLocked(name: string, locked: boolean): void {
+    const t = this.tags.find((x) => x.name === name);
+    if (t && locked) t.locked = true;
+    else if (t) delete t.locked;
   }
 
   /** Remove a tag: its parts become untagged and scenes stop referring to it. Call inside a transaction. */

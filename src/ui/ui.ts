@@ -30,13 +30,13 @@ export const MATERIALS: { name: string; color: string }[] = [
 // 'App' is the Mac application menu (About, Settings...). Elsewhere those items live in File and Help.
 const MENU_ORDER = ['App', 'File', 'Edit', 'View', 'Draw', 'Tools', 'Add-ons', 'Help'];
 export const TOOL_MENUS: Record<string, string[]> = {
-  Draw: ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon'],
-  Tools: ['select', 'eraser', 'paint', 'pushpull', 'followme', 'offset', 'move', 'rotate', 'scale', 'tape', 'dimension', 'section', 'orbit', 'pan', 'zoom'],
+  Draw: ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon', 'plane'],
+  Tools: ['select', 'eraser', 'paint', 'pushpull', 'followme', 'offset', 'fillet', 'chamfer', 'move', 'rotate', 'scale', 'tape', 'dimension', 'section', 'orbit', 'pan', 'zoom'],
 };
 const TOOLBAR: string[][] = [
   ['select', 'eraser', 'paint'],
-  ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon'],
-  ['pushpull', 'followme', 'offset', 'move', 'rotate', 'scale'],
+  ['line', 'arc', 'arc3', 'rect', 'circle', 'polygon', 'plane'],
+  ['pushpull', 'followme', 'offset', 'fillet', 'chamfer', 'move', 'rotate', 'scale'],
   ['tape', 'dimension', 'section'],
   ['orbit', 'pan', 'zoom'],
 ];
@@ -52,6 +52,27 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, 
   return e;
 }
 
+const dropped = (e: DragEvent): number[] => (e.dataTransfer?.getData('application/x-workbench3d-group') ?? '').split(',').filter(Boolean).map(Number);
+
+/** Move groups inside another (or to the top level) as one step, keeping them where they are in the model. */
+export function moveGroups(app: App, ids: number[], parentId: number): void {
+  const { doc } = app;
+  const parent = doc.findGroup(parentId);
+  const groups = ids.map((id) => doc.findGroup(id)).filter((g): g is Group => !!g && g.parent !== parent);
+  if (!parent || !groups.length) return;
+  const lock = doc.lockOn(parent, false) ?? groups.map((g) => doc.lockOn(g)).find(Boolean);
+  if (lock) return app.sayLocked(lock);
+  const bad = groups.find((g) => !doc.canReparent(g, parent));
+  if (bad) return app.toast(`Can't move ${bad.name} there: not into itself, its own contents, or a copy of the same component.`, 'error');
+  const moving = groups.map((g) => g.id);
+  doc.transact(parent === doc.root ? 'Move Out of Group' : `Move into ${parent.name}`, () => {
+    // each move can update other copies of a component, so look the parts up again
+    for (const id of moving) if (!doc.reparent(doc.findGroup(id)!, doc.findGroup(parentId)!)) throw new Error('Those parts can’t all go there.');
+  });
+  app.enterGroup(parentId);
+  app.setSelection({ groups: moving });
+}
+
 /** Builds the application chrome around the viewport: menus, toolbar, panels and status bar. */
 export class UI {
   private toolbar: HTMLElement;
@@ -65,6 +86,9 @@ export class UI {
   private title: HTMLElement;
   private openMenu: HTMLElement | null = null;
   private crumbs: HTMLElement;
+  private modes: HTMLElement;
+  private spoken: HTMLElement;
+  private speakTimer = 0;
   private tagsEl!: HTMLElement;
   private scenesEl!: HTMLElement;
   private componentsEl!: HTMLElement;
@@ -81,7 +105,9 @@ export class UI {
 
     this.toolbar = h('aside', { class: 'toolbar', 'aria-label': 'Tools' });
     this.crumbs = h('div', { class: 'crumbs' });
-    stage.append(this.crumbs, h('div', { class: 'toasts' }));
+    this.modes = h('div', { class: 'modes', role: 'status' });
+    this.spoken = h('div', { class: 'visually-hidden', 'aria-live': 'polite', 'data-spoken': '' });
+    stage.append(this.crumbs, this.modes, this.spoken, h('div', { class: 'toasts' }));
 
     this.info = h('div', { class: 'section-body' });
     this.materials = h('div', { class: 'section-body swatches' });
@@ -168,6 +194,7 @@ export class UI {
     });
     app.on('hint', () => (this.hintEl.textContent = app.hint));
     app.on('vcb', () => this.renderVCB());
+    app.on('mode', () => this.renderModes());
 
     this.renderToolbar();
     this.renderMenus();
@@ -193,12 +220,15 @@ export class UI {
     for (const t of app.doc.tags) {
       const eye = h('button', { class: 'eye', type: 'button', title: t.visible ? 'Hide tag' : 'Show tag', html: t.visible ? '●' : '◌' });
       eye.onclick = () => app.doc.transact(t.visible ? 'Hide Tag' : 'Show Tag', () => (app.doc.tags.find((x) => x.name === t.name)!.visible = !t.visible));
-      const del = h('button', { class: 'mini', type: 'button', title: 'Delete tag (parts become untagged)' }, ['×']);
+      const lock = h('button', { class: `mini lock${t.locked ? ' on' : ''}`, type: 'button', title: t.locked ? 'Unlock tag' : 'Lock tag (its parts can’t be changed)', 'aria-label': `${t.locked ? 'Unlock' : 'Lock'} ${t.name}`, 'aria-pressed': String(!!t.locked), html: t.locked ? icons.locked : icons.unlocked });
+      lock.onclick = () => app.doc.transact(t.locked ? 'Unlock Tag' : 'Lock Tag', () => app.doc.setTagLocked(t.name, !t.locked));
+      const del = h('button', { class: 'mini', type: 'button', title: t.locked ? 'Unlock the tag to delete it' : 'Delete tag (parts become untagged)' }, ['×']);
+      del.disabled = !!t.locked;
       del.onclick = () =>
         app.doc.transact('Delete Tag', () => {
           app.doc.deleteTag(t.name);
         });
-      el.append(h('div', { class: `ol-item${t.visible ? '' : ' hidden'}` }, [eye, h('span', { class: 'name' }, [t.name]), h('small', { class: 'muted' }, [String(counts.get(t.name) ?? 0)]), del]));
+      el.append(h('div', { class: `ol-item${t.visible ? '' : ' hidden'}` }, [eye, h('span', { class: 'name' }, [t.name]), h('small', { class: 'muted' }, [String(counts.get(t.name) ?? 0)]), lock, del]));
     }
     const add = h('button', { type: 'button', class: 'add' }, ['+ Add tag']);
     add.onclick = async () => {
@@ -481,6 +511,26 @@ export class UI {
       this.vcbInput.placeholder = this.app.vcbValue;
     }
     this.vcbInput.classList.toggle('typing', !!this.app.vcbText);
+    // read a measurement out once it settles, not on every pointer move
+    clearTimeout(this.speakTimer);
+    this.speakTimer = window.setTimeout(() => {
+      const value = this.app.vcbText || this.app.vcbValue;
+      const text = value ? `${this.app.vcbLabel}: ${value}` : '';
+      if (this.spoken.textContent !== text) this.spoken.textContent = text;
+    }, 700);
+  }
+
+  /** Ways of looking and drawing that would puzzle someone who forgot them, each with its way out. */
+  private renderModes(): void {
+    const { app } = this;
+    this.modes.innerHTML = '';
+    const chip = (text: string, action: string, run: () => void) => {
+      const b = h('button', { type: 'button' }, [menuLabel(action)]);
+      b.onclick = run;
+      this.modes.append(h('div', { class: 'mode-chip' }, [text, b]));
+    };
+    if (app.isolated) chip('Only the isolated parts are shown', 'Show Everything', () => app.isolate(null));
+    if (app.drawPlane) chip('Drawing on a set plane', 'Clear Plane', () => app.setDrawPlane(null));
   }
 
   renderTitle(): void {
@@ -690,9 +740,18 @@ export class UI {
           e.stopPropagation();
           app.doc.transact(c.hidden ? 'Show' : 'Hide', () => (app.doc.findGroup(c.id)!.hidden = !c.hidden));
         };
+        const locked = app.doc.lockOn(c);
         const label = h('span', { class: 'name' }, [c.componentId != null ? '◆ ' : '', c.name]);
         const item = h('div', { class: `ol-item${selected ? ' selected' : ''}${editing ? ' editing' : ''}${c.hidden ? ' hidden' : ''}`, style: `padding-left:${8 + depth * 14}px` }, [eye, label]);
-        item.onclick = () => {
+        if (locked) item.append(h('span', { class: 'lock on', title: `${locked} is locked`, html: icons.locked }));
+        item.onclick = (e) => {
+          if (locked) return app.sayLocked(locked);
+          // Ctrl/⌘-click adds or removes, among parts in the same group
+          if ((isMac ? e.metaKey : e.ctrlKey) && app.context === c.parent) {
+            const groups = new Set(app.selection.groups);
+            if (!groups.delete(c.id)) groups.add(c.id);
+            return app.setSelection({ ...app.selection, groups, items: app.selectedItems });
+          }
           if (c.parent && app.context !== c.parent) app.enterGroup(c.parent.id);
           app.setSelection({ groups: [c.id] });
         };
@@ -702,7 +761,9 @@ export class UI {
         item.draggable = true;
         item.dataset.groupId = String(c.id);
         item.ondragstart = (e) => {
-          e.dataTransfer?.setData('application/x-workbench3d-group', String(c.id));
+          // dragging one of several selected parts takes them all
+          const ids = app.selection.groups.has(c.id) ? [...app.selection.groups] : [c.id];
+          e.dataTransfer?.setData('application/x-workbench3d-group', ids.join(','));
           if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
         };
         item.ondragover = (e) => {
@@ -716,7 +777,7 @@ export class UI {
           e.preventDefault();
           e.stopPropagation();
           item.classList.remove('drop-target');
-          this.moveGroupInto(Number(e.dataTransfer?.getData('application/x-workbench3d-group')), c.id);
+          moveGroups(app, dropped(e), c.id);
         };
         this.outliner.append(item);
         build(c, depth + 1);
@@ -729,23 +790,8 @@ export class UI {
     };
     this.outliner.ondrop = (e) => {
       e.preventDefault();
-      this.moveGroupInto(Number(e.dataTransfer?.getData('application/x-workbench3d-group')), app.doc.root.id);
+      moveGroups(app, dropped(e), app.doc.root.id);
     };
-  }
-
-  /** Move a group inside another (or to the top level), keeping it where it is in the model. */
-  moveGroupInto(groupId: number, parentId: number): void {
-    const app = this.app;
-    const g = app.doc.findGroup(groupId);
-    const parent = parentId === app.doc.root.id ? app.doc.root : app.doc.findGroup(parentId);
-    if (!g || !parent || g.parent === parent) return;
-    if (!app.doc.canReparent(g, parent)) {
-      app.toast(`Can't move ${g.name} there: not into itself, its own contents, or a copy of the same component.`, 'error');
-      return;
-    }
-    app.doc.transact(parent === app.doc.root ? 'Move Out of Group' : `Move into ${parent.name}`, () => app.doc.reparent(g, parent));
-    app.enterGroup(parent.id);
-    app.setSelection({ groups: [groupId] });
   }
 
   /** First-run quick start card. */

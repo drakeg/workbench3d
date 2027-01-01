@@ -4,6 +4,7 @@ import { AUTOSAVE_KEY, UNREADABLE_KEY, createUnsavedGuard, recoverAutosave, unre
 import { exportShopDrawing } from '../core/shopDrawing';
 import { App, isMac } from './app';
 import { isDesktopApp, isWindows } from './os';
+import { isHidden } from './viewport';
 import { copySelection, hasClip, paste } from './clipboard';
 import { settings } from './settings';
 import { FileTarget, changedOnDisk, openBinaryFile, openFile, saveFile, store } from './platform';
@@ -19,6 +20,9 @@ import { modelRevision } from '../core/sheetDrawing';
 import { exportProfileDXF, exportProfileSVG, layoutProfiles, ProfileFileOptions } from '../core/exportProfile';
 import { formatLength, MM_PER_INCH } from '../core/units';
 import { connected } from '../tools/select';
+import { facePlane } from '../tools/plane';
+import { MAX_DIVISIONS, divideEdge, subdivideFace, taperFace } from '../core/shaping';
+import { moveGroups } from '../ui/ui';
 import { Group } from '../core/document';
 import { AddOnManager } from '../plugins/api';
 
@@ -106,6 +110,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       run: async () => {
         if (!(await confirmDiscard())) return;
         app.doc.clear();
+        app.resetModes();
         const st = settings();
         app.doc.units = { system: st.units, fraction: st.fraction, mmDecimals: st.mmDecimals };
         app.contextId = 0;
@@ -397,7 +402,8 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       separatorBefore: true,
       run: () => {
         const ctx = app.context;
-        app.setSelection({ faces: ctx.mesh.faces.keys(), edges: ctx.mesh.allEdges().keys(), groups: ctx.children.filter((c) => app.doc.isGroupShown(c)).map((c) => c.id) });
+        const loose = !isHidden(ctx); // not when Isolate has put it out of sight
+        app.setSelection({ faces: loose ? ctx.mesh.faces.keys() : [], edges: loose ? ctx.mesh.allEdges().keys() : [], groups: ctx.children.filter((c) => app.isShown(c)).map((c) => c.id) });
       },
     },
     { id: 'edit.selectNone', label: 'Select None', menu: 'Edit', shortcut: 'Mod+Shift+A', run: () => app.clearSelection() },
@@ -556,6 +562,18 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
     },
     { id: 'edit.closeGroup', label: 'Close Group', menu: 'Edit', context: true, enabled: () => app.context !== app.doc.root, run: () => app.exitGroup() },
     {
+      id: 'edit.moveTo',
+      label: 'Move to Group…',
+      menu: 'Edit',
+      context: true,
+      enabled: () => app.selection.groups.size > 0 && moveTargets().length > 0,
+      run: async () => {
+        const ids = [...app.selection.groups];
+        const v = await form('Move to group', [{ name: 'to', label: 'Into', type: 'select', options: moveTargets(), help: 'The parts stay where they are in the model.' }], app.doc.units, 'Move');
+        if (v) moveGroups(app, ids, Number(v.to));
+      },
+    },
+    {
       id: 'edit.hide',
       label: 'Hide',
       menu: 'Edit',
@@ -611,7 +629,90 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
       enabled: () => !app.selectionEmpty(),
       run: () => app.vp.zoomExtents(selectionBounds()),
     },
+    // ----- Shaping
+    {
+      id: 'tools.taper',
+      label: 'Taper Face…',
+      menu: 'Tools',
+      separatorBefore: true,
+      context: true,
+      enabled: () => app.selection.faces.size === 1,
+      run: async () => {
+        const id = [...app.selection.faces][0];
+        const face = app.context.mesh.faces.get(id)!;
+        const own = new Set(app.context.mesh.faceEdgeKeys({ ...face, holes: [] }));
+        const edges = [...app.selection.edges].filter((k) => own.has(k));
+        const some = edges.length > 0 && edges.length < own.size;
+        const v = await form(
+          'Taper',
+          [
+            { name: 'amount', label: some ? `Selected sides (${edges.length}) move in by` : 'Each side moves in by', type: 'length', value: app.doc.units.system === 'metric' ? 10 / 25.4 : 0.5, help: 'At this end of the solid. Select edges with the face to taper only those sides.' },
+            { name: 'length', label: 'Taper length', type: 'length', value: 0, min: 0, help: '0 tapers the whole side.' },
+          ],
+          app.doc.units,
+          'Taper',
+        );
+        if (!v) return;
+        app.doc.transact('Taper', () => taperFace(app.context.mesh, id, v.amount as number, { edges: some ? edges : undefined, length: (v.length as number) || undefined }));
+      },
+    },
+    {
+      id: 'tools.divide',
+      label: 'Divide Edge…',
+      menu: 'Tools',
+      context: true,
+      enabled: () => app.selection.edges.size === 1 && !app.selection.faces.size,
+      run: async () => {
+        const key = [...app.selection.edges][0];
+        const v = await form('Divide edge', [{ name: 'n', label: 'Equal parts', type: 'number', value: 2, help: `2 to ${MAX_DIVISIONS}` }], app.doc.units, 'Divide');
+        if (!v) return;
+        const edges = app.doc.transact('Divide Edge', () => divideEdge(app.context.mesh, key, v.n as number));
+        app.setSelection({ edges });
+      },
+    },
+    {
+      id: 'tools.subdivide',
+      label: 'Subdivide Face…',
+      menu: 'Tools',
+      context: true,
+      enabled: () => app.selection.faces.size > 0,
+      run: async () => {
+        const ids = [...app.selection.faces];
+        const v = await form(
+          'Subdivide',
+          [
+            { name: 'across', label: 'Across', type: 'number', value: 2, help: 'Along the most level side of each face' },
+            { name: 'up', label: 'Up', type: 'number', value: 2 },
+          ],
+          app.doc.units,
+          'Subdivide',
+        );
+        if (!v) return;
+        const faces = app.doc.transact('Subdivide', () => ids.flatMap((id) => subdivideFace(app.context.mesh, id, v.across as number, v.up as number)));
+        app.setSelection({ faces });
+      },
+    },
+    {
+      id: 'draw.planeFromFace',
+      label: 'Draw on Plane of Face',
+      menu: 'Draw',
+      separatorBefore: true,
+      context: true,
+      enabled: () => app.selection.faces.size === 1,
+      run: () => app.setDrawPlane(facePlane(app, app.context.id, [...app.selection.faces][0])),
+    },
+    { id: 'draw.clearPlane', label: 'Clear Drawing Plane', menu: 'Draw', enabled: () => !!app.drawPlane, run: () => app.setDrawPlane(null) },
     // ----- View
+    {
+      id: 'view.isolate',
+      label: 'Isolate Selection',
+      dynamicLabel: () => (app.isolated ? 'Show Everything' : 'Isolate Selection'),
+      menu: 'View',
+      shortcut: 'Shift+I',
+      context: true,
+      enabled: () => app.isolated || app.selection.groups.size > 0,
+      run: () => app.isolate(app.isolated ? null : [...app.selection.groups]),
+    },
     { id: 'view.extents', label: 'Zoom Extents', menu: 'View', shortcut: 'Shift+Z', run: () => app.vp.zoomExtents(app.modelBounds()) },
     ...(['iso', 'top', 'front', 'right', 'back', 'left', 'bottom'] as const).map((v, i) => ({
       id: `view.${v}`,
@@ -842,6 +943,7 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
 
   function openText(text: string, t: FileTarget) {
     app.doc.load(text);
+    app.resetModes();
     app.contextId = 0;
     target = t.handle || t.path ? { ...t, seen: contentId(text) } : null;
     setName(t.name);
@@ -934,6 +1036,15 @@ export function registerCommands(app: App, addOns: AddOnManager): void {
     }
   };
   app.saveCurrent = async () => { await save(false); };
+
+  /** Groups the selected ones could go into, named by where they are. */
+  function moveTargets(): { value: string; label: string }[] {
+    const moving = app.selectedGroups();
+    const path = (g: Group): string => (g.parent && g.parent !== app.doc.root ? `${path(g.parent)} › ` : '') + g.name;
+    return [...app.doc.root.walk()]
+      .filter((g) => !app.doc.lockOn(g, false) && moving.every((m) => app.doc.canReparent(m, g)))
+      .map((g) => ({ value: String(g.id), label: g === app.doc.root ? 'Top level of the model' : path(g) }));
+  }
 
   function hasGeometrySelection(): boolean {
     const s = app.selection;
