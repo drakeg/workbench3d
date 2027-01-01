@@ -255,7 +255,7 @@ public enum CutList {
     public static func cells(_ r: CutRow, units: UnitSettings) -> CutCells {
         func f(_ x: Double) -> String { Units.format(x, units: units) }
         return CutCells(qty: String(r.qty), name: r.name, material: r.material, t: f(r.t), w: f(r.w), l: f(r.l),
-                        boardFeet: String(format: "%.2f", r.boardFeet), band: r.band > 0 ? f(r.band) : "",
+                        boardFeet: Units.fixed(r.boardFeet, 2), band: r.band > 0 ? f(r.band) : "",
                         notch: r.notch.map { "\(f($0.width)) × \(f($0.length))" } ?? "")
     }
 
@@ -370,7 +370,7 @@ public enum CutList {
     /// display precision. The same part lines as the web app's CSV.
     public static func csv(_ rows: [CutRow], units: UnitSettings) -> String {
         func q(_ s: String) -> String { "\"\(s.replacingOccurrences(of: "\"", with: "\"\""))\"" }
-        func n(_ x: Double?) -> String { x.map { String(format: "%.4f", $0) } ?? "" }
+        func n(_ x: Double?) -> String { x.map { Units.fixed($0, 4) } ?? "" }
         // the banding and notch columns only appear when some part has them
         let banded = bandFeet(rows) > 0, notched = rows.contains { $0.notch != nil }
         var lines = ["Qty,Part,Material,Thickness,Width,Length,Thickness (in),Width (in),Length (in)"
@@ -383,7 +383,7 @@ public enum CutList {
             lines.append(line.joined(separator: ","))
         }
         lines.append("")
-        if banded { lines.append("Edge banding (ft),\(String(format: "%.2f", bandFeet(rows)))") }
+        if banded { lines.append("Edge banding (ft),\(Units.fixed(bandFeet(rows), 2))") }
         lines.append("Precision,\(q("\(precisionNote(units)) The (in) columns are exact to 0.0001 in."))")
         return lines.joined(separator: "\n") + "\n"
     }

@@ -41,6 +41,7 @@ function model(): WorkbenchDocument {
     const shelf = plate('Shelf', rect(11.125, 30.1875), 0.75);
     plate('Shelf', rect(11.125, 30.1875), 0.75, 'Plywood', true);
     plate('Spline', rect(0.1875, 24), 0.125, 'Maple');
+    plate('Veneer', rect(1.03125, 12), 1 / 32, 'Maple');
     plate('Long rail', rect(3.5, 131.9375), 0.75, 'Maple').attributes.edgeBand = 131.9375;
     plate('Corner', ell(24, 36, 12, 18), 0.75);
     plate('Corner', ell(24, 36, 12, 18), 0.75, 'Plywood', true);

@@ -84,7 +84,7 @@ struct CutListView: View {
                 if CutList.bandFeet(rows) > 0 {
                     Text("Edge banding \(String(format: "%.1f", CutList.bandFeet(rows))) ft").monospacedDigit()
                 }
-                Text("Total \(String(format: "%.2f", rows.reduce(0) { $0 + $1.boardFeet })) bd ft")
+                Text("Total \(Units.fixed(rows.reduce(0) { $0 + $1.boardFeet }, 2)) bd ft")
                     .monospacedDigit()
             }
             .font(.callout)
