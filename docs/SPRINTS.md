@@ -18,7 +18,7 @@
 | 10 — Fabrication documents | After 09 | Build instructions, layout sheets, section styles and manufacturing exports | WB-029, WB-030, WB-031, WB-032, WB-038 | Web complete — [PR #106](https://github.com/drakeg/workbench3d/pull/106) merged; Mac parity pending |
 | 11 — Automation and interchange | After 10 | Safe agent interfaces and richer imported file fidelity | WB-025, WB-035 | Web complete — [PR #107](https://github.com/drakeg/workbench3d/pull/107) merged; Mac parity pending |
 | 12 — Advanced editor and geometry | After 11 | Ergonomics, editing flexibility and optional advanced modeling | WB-034, WB-036, WB-037 | Web complete — [PR #109](https://github.com/drakeg/workbench3d/pull/109) merged; Mac parity pending |
-| 13 — Mac parity for the cabinet workflow | Started January 1, 2027 | The Mac app opens, edits and cuts what the web app makes | Mac parity of WB-018, WB-019, WB-022, WB-027 (batch 1); WB-020, WB-024, WB-028, WB-026 (batch 2); WB-011, WB-030, WB-031, WB-032, WB-038 (batch 3) | Batch 1 in review — PRLINK |
+| 13 — Mac parity for the cabinet workflow | Started January 1, 2027 | The Mac app opens, edits and cuts what the web app makes | Mac parity of WB-018, WB-019, WB-022, WB-027 (batch 1); WB-020, WB-024, WB-028, WB-026 (batch 2); WB-011, WB-030, WB-031, WB-032, WB-038 (batch 3) | Batch 1 in review — [PR #110](https://github.com/drakeg/workbench3d/pull/110) |
 
 ## Sprint 01 — Reliability
 **Objective:** prevent avoidable invalid dimensions and protect existing model files.
@@ -104,7 +104,7 @@
 ## Sprint 13 — Mac parity for the cabinet workflow
 **Goal:** close the "Mac parity pending" items in priority order, so a cabinet started on the web can be opened, changed and cut on a Mac with the same numbers. Both apps are checked against one file, `mac/Tests/Workbench3DKitTests/Fixtures/parity.json`, written by `tests/macParity.test.ts`: a change on one side fails the other's tests.
 
-**Batch 1 (P1), in review: PRLINK**
+**Batch 1 (P1), in review: [PR #110](https://github.com/drakeg/workbench3d/pull/110)**
 - **WB-018:** dimensions attach to corners and edge midpoints, follow moves, stretches and component edits inside the same undo step, and turn red with a warning when their geometry is gone. The Mac app used to refuse any file with an attached dimension; it now opens and saves them whole, with their own text and tag.
 - **WB-019:** one row formatter for the Mac screen, PDF and CSV, with the same CSV part lines as the web (banding and notch columns, 0.0001" columns, a precision note). Sizes are never cut short in the PDF. Found by the shared file: exact halves were rounded to even (7.625 bd ft read 7.62 on the Mac, 7.63 on the web).
 - **WB-022:** L-shaped parts are detected, listed with their notch, nested with smaller parts in the notch and drawn as an L; parts that don't fit say why (trim, grain, width, length).
@@ -132,7 +132,7 @@
 | 10 | [PR #106](https://github.com/drakeg/workbench3d/pull/106) merged | vitest 363/363, smoke 127/127, platform smoke 26/26, tool smoke 132/132, benchmarks in budget locally | Mac parity for WB-029, WB-030, WB-031, WB-032, WB-038; try a drilling DXF in real CAM software | Next: Sprint 11 (WB-025, WB-035) |
 | 11 | [PR #107](https://github.com/drakeg/workbench3d/pull/107) merged | vitest 406/406, smoke 136/136, platform smoke 26/26, tool smoke 132/132, command line smoke 6/6, benchmarks in budget locally | Mac parity for WB-035; package the command line; try real SketchUp files | Next: Sprint 12 (WB-034, WB-036, WB-037) |
 | 12 | [PR #109](https://github.com/drakeg/workbench3d/pull/109) merged | vitest 434/434, smoke 156/156, platform smoke 27/27, tool smoke 146/146, command line smoke 6/6, benchmarks in budget locally | Mac parity for WB-034, WB-036, WB-037; try Control-click and pinch on a real Mac | Next: Mac parity backlog, and plan Sprint 13 |
-| 13 (batch 1) | PRLINK (in review) | TESTLINE | Batches 2 and 3; packaged Linux save dialog not tried | Next: WB-028 on the Mac |
+| 13 (batch 1) | [PR #110](https://github.com/drakeg/workbench3d/pull/110) (in review) | vitest 439/439, smoke 335 checks, benchmarks in budget locally; Mac engine tests 61 and self-test 65 in CI | Batches 2 and 3; packaged Linux save dialog not tried | Next: WB-028 on the Mac |
 
 Use actual merged PR links and CI results here rather than guessed outcomes. Move unfinished work forward intentionally; urgent P0/P1 work may displace planned features.
 
